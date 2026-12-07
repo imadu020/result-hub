@@ -14,6 +14,7 @@ HONESTY RULES (owner's concept):
   are shown empty, never filled with fabricated files.
 - Study material is original, written in-house."""
 import json, os, re, sys
+import html as _htmlmod
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data_boards import BOARDS
@@ -199,6 +200,7 @@ def foot():
   </div>
 </footer>
 <script src="/assets/js/ads.js" defer></script>
+<script src="/assets/js/myhub.js" defer></script>
 </body>
 </html>
 """
@@ -238,10 +240,13 @@ def board_card(b):
     if papers:
         bits.append(f'{papers} past paper{"s" if papers != 1 else ""}')
     ex = " · ".join(bits) if bits else "Official link verified — notifications are added as the board publishes them."
-    return (f'<a class="card" href="/boards/{b["slug"]}/">'
+    return (f'<div class="card board-card">'
+            f'<a class="card-main" href="/boards/{b["slug"]}/">'
             f'<span class="card-title">{b["name"]}</span>'
             f'<span class="card-ex">{ex}</span>'
-            f'<span class="card-go">Board page →</span></a>')
+            f'<span class="card-go">Board page →</span></a>'
+            f'<button type="button" class="save-btn" data-save-board="{b["slug"]}" '
+            f'data-board-name="{_htmlmod.escape(b["name"], quote=True)}" aria-pressed="false">☆ Save to My Boards</button></div>')
 
 
 
@@ -249,6 +254,60 @@ def paper_link(p):
     if p["file"]:
         return f'<a href="/assets/papers/{p["file"]}">Download PDF</a>'
     return f'<a href="{p["source"]}" target="_blank" rel="noopener">Read on the official site</a>'
+
+
+# ------------------------------------------------------------ Wave 4: My Hub
+# Device-only saved state (localStorage, assets/js/myhub.js): "My Boards"
+# (favourite boards + exam/session) and a personal download checklist.
+# Nothing is sent anywhere and no account exists — the panels say so.
+def _attr(s):
+    return _htmlmod.escape(str(s), quote=True)
+
+
+def add_btn(item_id, label, href, kind):
+    return (f'<button type="button" class="add-btn" data-add-item="{_attr(item_id)}" '
+            f'data-item-label="{_attr(label)}" data-item-href="{_attr(href)}" '
+            f'data-item-kind="{_attr(kind)}" aria-pressed="false">＋ Add to my download list</button>')
+
+
+MYBOARDS_PANEL = """<section class="myhub-panel" data-myboards>
+  <h2 style="margin-top:0">My Boards</h2>
+  <p class="small">Your saved boards, exam and session — stored <strong>only in this browser</strong> (device-only: no account, and nothing is sent to us). Saving a board never changes where results live: they are checked on each board's official site.</p>
+  <div class="mb-list" data-mb-list></div>
+  <div class="mb-prefs">
+    <label>My exam
+      <select data-mb-exam>
+        <option value="">Not set</option>
+        <option value="SSC">SSC (Matric)</option>
+        <option value="HSSC">HSSC (Intermediate)</option>
+        <option value="Technical">Technical (DAE / DIT)</option>
+      </select></label>
+    <label>Session
+      <select data-mb-session>
+        <option value="">Not set</option>
+        <option value="1st Annual">1st Annual</option>
+        <option value="2nd Annual">2nd Annual</option>
+        <option value="Supplementary">Supplementary</option>
+      </select></label>
+  </div>
+</section>
+"""
+
+CHECKLIST_PANEL = """<section class="myhub-panel" data-checklist>
+  <h2 style="margin-top:0">My download list</h2>
+  <p class="small">A personal checklist saved <strong>only in this browser</strong> — add papers and study PDFs as you browse, then tick each one off as you download it. Study PDFs download from this site; past papers open on the board's official site, where they are hosted.</p>
+  <ul class="cl-list" data-cl-list></ul>
+  <p class="small" data-cl-progress></p>
+</section>
+"""
+
+FINDER_DATA = {
+    "boards": [{"slug": b["slug"], "name": b["name"], "official": b["official"]} for b in BOARDS],
+    "notifs": [{"board": n["board"], "type": n["type"], "slug": n["slug"],
+                "title": n["title"], "announced": n["announced"]} for n in NOTIFICATIONS],
+    "paperCounts": {b["slug"]: sum(1 for p in PAPERS if p["board"] == b["slug"]) for b in BOARDS},
+}
+FINDER_TYPES = sorted(set(n["type"] for n in NOTIFICATIONS))
 
 PAGES = {}
 
@@ -293,8 +352,28 @@ PAGES["index.html"] = page(
   <span class="kicker">All Pakistan boards · Official sources only</span>
   <h1>Every board notice, <span class="hl">in one place</span></h1>
   <p class="lede">Date sheets, result announcements, registration schedules and exam notices from Pakistan's boards — collected from each board's <strong>official website</strong> and linked back to it. Result Hub never hosts a result: when a result is announced, we take you to the board's own page to check it.</p>
+  <p class="stat-strip"><strong>{len(BOARDS)} boards</strong> · <strong>{len(NOTIFS)} verified notifications</strong> · <strong>{len(PAPERS)} papers from official sources</strong> · <strong>{len(STUDY)} free study PDFs</strong> — free, no sign-up.</p>
+  <p class="small"><strong>One honest limit:</strong> results are checked on the official board site — Result Hub routes you there and never hosts or checks a result itself.</p>
   <p><a class="btn" href="/notifications/">Latest notifications</a> <a class="btn dark" href="/boards/">Find your board</a></p>
 </section>
+<section class="checker" id="rh-finder">
+  <h2 style="margin-top:0">Find your board — <span class="hl">in under 30 seconds</span></h2>
+  <p class="small">Pick your board and what you need: your route appears instantly, with no sign-up and no form to submit. If you are looking for a result, the finder takes you to the board's official website — the only place a result is checked.</p>
+  <label>Your board
+    <select data-finder-board>
+      <option value="">Choose a board…</option>
+      {''.join(f'<option value="{b["slug"]}">{b["name"]}</option>' for b in BOARDS)}
+    </select></label>
+  <label>What do you need?
+    <select data-finder-need>
+      <option value="">Latest notifications (any type)</option>
+      {''.join(f'<option value="{t}">{t}</option>' for t in FINDER_TYPES)}
+      <option value="papers">Past papers</option>
+      <option value="official">Official website — check a result</option>
+    </select></label>
+  <div id="rh-finder-result" aria-live="polite"></div>
+</section>
+<script id="rh-data" type="application/json">{json.dumps(FINDER_DATA).replace('</', '<' + chr(92) + '/')}</script>
 <section>
   <h2>Latest official notifications</h2>
   <p class="small">The freshest verified notice from each of nine boards — ordered by the date printed on the board's own listing; where a board's listing prints no date, by the date the notice was verified live on the official site ({CHECKED}).</p>
@@ -306,11 +385,13 @@ PAGES["index.html"] = page(
 <section>
   <h2>Boards directory</h2>
   <p>Every board below has a verified official link. A board enters this directory only after its official website has been checked — the directory grows board by board.</p>
+  <div class="ad-slot" data-slot="in-content"></div>
   <div class="cards">
     {''.join(board_card(b) for b in BOARDS)}
   </div>
   <p><a href="/boards/">The full boards directory →</a></p>
 </section>
+{MYBOARDS_PANEL}
 <section>
   <h2>Past papers &amp; study material</h2>
   <div class="cards">
@@ -413,6 +494,7 @@ PAGES["boards/index.html"] = page(
 <section>
 {boards_sections}
 </section>
+{MYBOARDS_PANEL}
 """)
 
 # ------------------------------------------------------------------ board pages
@@ -446,6 +528,7 @@ for b in BOARDS:
   </div>
   <h2>Verified notifications</h2>
   {notif_html}
+  <div class="ad-slot" data-slot="in-content"></div>
   {papers_html}
 </section>
 """)
@@ -455,15 +538,17 @@ if PAPERS:
     by_board = {}
     for p in PAPERS:
         by_board.setdefault(p["board"], []).append(p)
+    _paper_idx = {id(p): i for i, p in enumerate(PAPERS)}
     paper_sections = ""
     for slug, ps in by_board.items():
         b = BOARD[slug]
         rows = "".join(
             f'<tr><td>{p["class"]}</td><td>{p["subject"]}</td><td>{p["year"]} · {p["session"]}</td>'
             f'<td>{paper_link(p)}</td>'
-            f'<td><a href="{p["source"]}" target="_blank" rel="noopener">Official source</a></td></tr>' for p in ps)
+            f'<td><a href="{p["source"]}" target="_blank" rel="noopener">Official source</a></td>'
+            f'<td>{add_btn("paper-" + str(_paper_idx[id(p)]), b["name"] + ": " + p["class"] + " " + p["subject"] + " (" + str(p["year"]) + ")", p["source"], "Open on official site")}</td></tr>' for p in ps)
         paper_sections += (f'<h2>{b["name"]}</h2><table class="data">'
-                           f'<tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th><th>Source</th></tr>{rows}</table>')
+                           f'<tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th><th>Source</th><th>My list</th></tr>{rows}</table>')
 else:
     paper_sections = "<p>The first officially sourced papers are being verified now and will appear here with their official source links.</p>"
 
@@ -482,6 +567,8 @@ PAGES["past-papers/index.html"] = page(
 </section>
 <section>
 {paper_sections}
+<div class="ad-slot" data-slot="in-content"></div>
+{CHECKLIST_PANEL}
 <h2>Open slots — not yet sourced from an official site</h2>
 <table class="data"><tr><th>Board</th><th>Level</th><th>Classes</th><th>Subjects</th><th>Status</th></tr>{unsourced_rows}</table>
 <div class="note-box"><p><strong>Why so strict?</strong> The internet is full of 'past papers' that are actually guess papers, wrong-year scans or paid-site bait. A smaller library that is 100% official beats a big one you cannot trust in the exam hall.</p></div>
@@ -508,6 +595,7 @@ PAGES["study-material/index.html"] = page(
 <section>
   <div class="cards">{study_cards}</div>
 </section>
+{CHECKLIST_PANEL}
 """)
 
 for s in STUDY:
@@ -529,6 +617,7 @@ for s in STUDY:
     <h2 style="margin-top:0">Download the PDF</h2>
     <p>Original solved notes, written in-house for Result Hub. Free — no sign-up, no watermark games.</p>
     <p><a class="btn" href="/assets/study/{s['file']}">Download PDF →</a></p>
+    <p>{add_btn("study-" + s["slug"], s["title"], "/assets/study/" + s["file"], "Download PDF")}</p>
   </div>
   <h2>More study material</h2>
   <div class="cards">{other_cards}</div>
@@ -567,6 +656,7 @@ PAGES["privacy/index.html"] = page(
 <section class="hero"><h1>Privacy</h1></section>
 <section>
 <p>Result Hub has no accounts and no forms that collect personal information. <strong>We never ask for your roll number, CNIC or any personal detail</strong> — results are checked on the board's official website, not here. This site shows ads served by Adsterra; ad partners may use cookies to show and measure ads.</p>
+<p>The “My Boards” saves and the download checklist are stored <strong>only in your own browser</strong> (localStorage on your device). They are never sent to us or to anyone else, and you can erase them any time by clearing your browser's site data.</p>
 </section>""")
 
 PAGES["404.html"] = head("Page not found — Result Hub", "That page is not here.", "/404.html", noindex=True) + """

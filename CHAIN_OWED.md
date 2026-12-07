@@ -33,3 +33,38 @@ Chrome (or a push from an environment with GitHub access):
    https://webmintpk.pages.dev and bump the service worker version.
 9. **Fleet directory** — sibling sites add Result Hub to their
    "All our websites" directory on their next rebuild pass.
+
+## Wave 4 ads track (7 Dec 2026) — keys owed, itemised
+
+Ads wiring state: `assets/js/ads.js` is present and loads on every page.
+ALL slot codes are empty strings — this site has NO Adsterra
+registration and NO real keys yet, and none were invented. Empty slots
+remove themselves, so nothing shows until real codes are wired.
+Slot structure now in place:
+
+- `page-top` (every page, below the header) — owed unit: **728×90**.
+- `page-bottom` (every page, above the footer) — owed units:
+  **300×250 + Native**.
+- `in-content` (Wave 4, in-flow, labelled "Advertisement" when
+  filled, never styled as board content) — homepage after the
+  boards-directory intro, every board page after its notifications
+  list, past-papers page after the paper tables — owed unit:
+  **300×250 or Native** (one code reused across the three positions
+  is fine).
+
+Owed, in order: (1) register `result-hub.pages.dev` on Adsterra
+(adult OFF); (2) create the units above + a **Smartlink**; (3) record
+placement IDs + invoke keys in `~/workspace/sites-growth/
+ADSTERRA_CODES_2DEC.md`; (4) paste the real codes into the three
+`ADS_CONFIG.slots` entries in `assets/js/ads.js` and rebuild.
+NO popunder, NO social bar — ever, for this site.
+
+**Download-click pattern — NOT wired (owed-with-keys).** The site has
+genuine downloads (12 original study PDFs; past papers open on the
+boards' official sites). The one-Smartlink-open-per-session
+download-click pattern must be wired in the SAME pass that the real
+Smartlink URL lands — there is no Smartlink URL for this site in the
+repo today, so no download handler was added. (The labelled
+"Sponsored" footer link in `build.py foot()` predates Wave 4 and is a
+separate, already-existing footer element — it is not a download
+handler and was left untouched.)

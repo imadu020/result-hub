@@ -1,13 +1,18 @@
 /* Result Hub — ad loader (fleet pattern).
    Slot structure is in place (page-top = leaderboard position,
-   page-bottom = banner + native position). Adsterra registration
-   for this site is a console step still owed — until its codes are
-   wired here, empty slots remove themselves and nothing shows.
-   NO popunder, NO social bar (fleet rule for new sites). */
+   page-bottom = banner + native position, in-content = Wave 4
+   in-flow positions: homepage after the boards-directory intro,
+   board pages after the notifications list, past-papers page after
+   the paper tables). Adsterra registration for this site is a
+   console step still owed — until its codes are wired here, empty
+   slots remove themselves and nothing shows. Slots are labelled
+   "Advertisement" when filled and are never styled to look like
+   official board content. NO popunder, NO social bar (fleet rule). */
 window.ADS_CONFIG = {
   slots: {
     "page-top": "",
-    "page-bottom": ""
+    "page-bottom": "",
+    "in-content": ""
   }
 };
 (function () {
