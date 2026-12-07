@@ -239,6 +239,12 @@ def board_card(b):
             f'<span class="card-go">Board page →</span></a>')
 
 
+
+def paper_link(p):
+    if p["file"]:
+        return f'<a href="/assets/papers/{p["file"]}">Download PDF</a>'
+    return f'<a href="{p["source"]}" target="_blank" rel="noopener">Read on the official site</a>'
+
 PAGES = {}
 
 # ------------------------------------------------------------------ home
@@ -252,7 +258,7 @@ FAQ_ITEMS = [
     ("Does Result Hub announce results?",
      "No. Result Hub never hosts or announces a result. When a board announces a result, we link you to the board's official website, where the result is checked with your own roll number. Any site that asks for money to 'show' your result faster is not official."),
     ("Which boards does Result Hub cover?",
-     f"The directory lists {len(BOARDS)} boards with verified official links — BISE boards across Khyber Pakhtunkhwa, Balochistan and AJK, plus technical boards — and grows only when a board's official website has been verified. Notifications are added board by board as they are published and verified."),
+     f"The directory lists {len(BOARDS)} boards with verified official links — the BISE boards of Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan and AJK, the Federal Board (FBISE), and the technical boards PBTE, SBTE and KPBTE. A board is listed only after its official website has been verified."),
     ("Where do the past papers come from?",
      "Only from the boards' own official websites. If a board has not published a paper publicly, the slot stays empty and says so — we never fill it with a third-party scan or a made-up file."),
     ("Is the study material free?",
@@ -293,7 +299,7 @@ PAGES["index.html"] = page(
 <section>
   <h2>Past papers &amp; study material</h2>
   <div class="cards">
-    <a class="card" href="/past-papers/"><span class="card-title">Past papers library</span><span class="card-ex">{len(PAPERS)} paper{"s" if len(PAPERS) != 1 else ""} sourced from official board websites so far, organised by board, class and subject. Unsourced slots are shown empty — never filled with made-up files.</span><span class="card-go">Open the library →</span></a>
+    <a class="card" href="/past-papers/"><span class="card-title">Past papers library</span><span class="card-ex">{len(PAPERS)} papers and official model papers sourced from board websites so far, organised by board, class and subject. Unsourced slots are shown empty — never filled with made-up files.</span><span class="card-go">Open the library →</span></a>
     <a class="card" href="/study-material/"><span class="card-title">Free study material</span><span class="card-ex">{len(STUDY)} original solved-notes PDFs written in-house — matric maths, physics numericals and English tenses — free to download, no sign-up.</span><span class="card-go">Download study PDFs →</span></a>
   </div>
 </section>
@@ -387,7 +393,7 @@ PAGES["boards/index.html"] = page(
 <section class="hero">
   <span class="kicker">Verified official links</span>
   <h1>Boards <span class="hl">directory</span></h1>
-  <p class="lede">Every board below links to its real official website — the only place a result, date sheet or schedule is final. Boards are added only after their official site has been verified; Punjab, Sindh and Federal boards are being verified and join this directory as their official links are confirmed.</p>
+  <p class="lede">Every board below links to its real official website — the only place a result, date sheet or schedule is final. Boards are added only after their official site has been verified — all 28 boards on the owner's list (every BISE board, FBISE, and the three technical boards) are now listed.</p>
 </section>
 <section>
 {boards_sections}
@@ -403,7 +409,7 @@ for b in BOARDS:
     if ps:
         rows = "".join(
             f'<tr><td>{p["class"]}</td><td>{p["subject"]}</td><td>{p["year"]} · {p["session"]}</td>'
-            f'<td><a href="/assets/papers/{p["file"]}">Download PDF</a></td></tr>' for p in ps)
+            f'<td>{paper_link(p)}</td></tr>' for p in ps)
         papers_html = f'<h2>Past papers from the official site</h2><table class="data"><tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th></tr>{rows}</table>'
     else:
         papers_html = ('<h2>Past papers</h2><p>No paper from this board has been sourced from its official site yet. '
@@ -439,7 +445,7 @@ if PAPERS:
         b = BOARD[slug]
         rows = "".join(
             f'<tr><td>{p["class"]}</td><td>{p["subject"]}</td><td>{p["year"]} · {p["session"]}</td>'
-            f'<td><a href="/assets/papers/{p["file"]}">Download PDF</a></td>'
+            f'<td>{paper_link(p)}</td>'
             f'<td><a href="{p["source"]}" target="_blank" rel="noopener">Official source</a></td></tr>' for p in ps)
         paper_sections += (f'<h2>{b["name"]}</h2><table class="data">'
                            f'<tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th><th>Source</th></tr>{rows}</table>')
@@ -457,7 +463,7 @@ PAGES["past-papers/index.html"] = page(
 <section class="hero">
   <span class="kicker">Official sources only</span>
   <h1>Past <span class="hl">papers</span></h1>
-  <p class="lede">Papers appear here only when they come from a board's own official website — {len(PAPERS)} verified so far. Every download names its official source. If a board has not published a paper publicly, its slot below stays empty and says why.</p>
+  <p class="lede">Papers appear here only when they come from a board's own official website — {len(PAPERS)} verified so far. One honest note: FBISE does not keep a year-by-year past-paper archive; it publishes official model question papers instead, and those are what its section below links, labelled as model papers. Every download names its official source. If a board has not published a paper publicly, its slot below stays empty and says why.</p>
 </section>
 <section>
 {paper_sections}
