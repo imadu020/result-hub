@@ -70,6 +70,9 @@ def head(title, desc, path, ld_extra="", noindex=False):
 <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/style.css">
 <script type="application/ld+json">{ld}</script>
 {ld_extra}
@@ -271,6 +274,7 @@ def add_btn(item_id, label, href, kind):
 
 
 MYBOARDS_PANEL = """<section class="myhub-panel" data-myboards>
+  <span class="eyebrow">Your hub</span>
   <h2 style="margin-top:0">My Boards</h2>
   <p class="small">Your saved boards, exam and session — stored <strong>only in this browser</strong> (device-only: no account, and nothing is sent to us). Saving a board never changes where results live: they are checked on each board's official site. Under each saved board, one progress line is built only from what this browser itself tracks: the papers you added and ticked in your download list, and the notification pages you have opened.</p>
   <div class="mb-list" data-mb-list></div>
@@ -295,6 +299,7 @@ MYBOARDS_PANEL = """<section class="myhub-panel" data-myboards>
 """
 
 CHECKLIST_PANEL = """<section class="myhub-panel" data-checklist>
+  <span class="eyebrow">Download checklist</span>
   <h2 style="margin-top:0">My download list</h2>
   <p class="small">A personal checklist saved <strong>only in this browser</strong> — add papers and study PDFs as you browse, then tick each one off as you download it. Study PDFs download from this site; past papers open on the board's official site, where they are hosted.</p>
   <ul class="cl-list" data-cl-list></ul>
@@ -371,6 +376,7 @@ def watch_card(d, b, n):
 
 
 WATCH_HTML = """<section class="watch" data-result-watch>
+  <span class="eyebrow">Result watch</span>
   <h2>Result <span class="hl">watch</span></h2>
   <p class="small">A board appears here only when one of its own published notices states a date — and the countdown runs to exactly that stated date, never to a guess, a rumour or last year's pattern. When the day comes, the result itself opens on the board's official site: Result Hub routes you there and never hosts or checks a result.</p>
 """ + (('<div class="cards">' + "".join(watch_card(d, b, n) for d, b, n in WATCH) + "</div>") if WATCH else
@@ -413,22 +419,28 @@ FAQ_LD = ('<script type="application/ld+json">' + json.dumps({
     "@context": "https://schema.org", "@type": "FAQPage",
     "mainEntity": [{"@type": "Question", "name": q,
                     "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ_ITEMS]}) + '</script>')
-FAQ_HTML = "<section>\n  <h2>Questions students ask</h2>\n" + "".join(
+FAQ_HTML = "<section>\n  <span class=\"eyebrow\">Honest answers</span>\n  <h2>Questions students ask</h2>\n" + "".join(
     f"  <h3>{q}</h3>\n  <p>{a}</p>\n" for q, a in FAQ_ITEMS) + "</section>"
 
 PAGES["index.html"] = page(
     "Result Hub — Board Notifications, Date Sheets, Past Papers & Study Material (Pakistan)",
     f"Official notifications from {len(BOARDS)} Pakistan boards — date sheets, result announcements, registration schedules — each linked to the board's official site, plus past papers from official sources and free original study PDFs. We never host results.",
     "/", f"""
-<section class="hero">
-  <span class="kicker">All Pakistan boards · Official sources only</span>
-  <h1>Every board notice, <span class="hl">in one place</span></h1>
+<section class="hero hero-dark">
+  <span class="eyebrow on-dark">All Pakistan boards · Official sources only</span>
+  <h1>Every board notice, <span class="hl">in one place.</span></h1>
   <p class="lede">Date sheets, result announcements, registration schedules and exam notices from Pakistan's boards — collected from each board's <strong>official website</strong> and linked back to it. Result Hub never hosts a result: when a result is announced, we take you to the board's own page to check it.</p>
-  <p class="stat-strip"><strong>{len(BOARDS)} boards</strong> · <strong>{len(NOTIFS)} verified notifications</strong> · <strong>{len(PAPERS)} papers from official sources</strong> · <strong>{len(STUDY)} free study PDFs</strong> — free, no sign-up.</p>
-  <p class="small"><strong>One honest limit:</strong> results are checked on the official board site — Result Hub routes you there and never hosts or checks a result itself.</p>
-  <p><a class="btn" href="/notifications/">Latest notifications</a> <a class="btn dark" href="/boards/">Find your board</a></p>
+  <div class="proof-row">
+    <span class="stat"><span class="stat-num">{len(BOARDS)}</span><span class="stat-label">boards covered</span></span>
+    <span class="stat"><span class="stat-num">{len(NOTIFS)}</span><span class="stat-label">verified notifications</span></span>
+    <span class="stat"><span class="stat-num">{len(PAPERS)}</span><span class="stat-label">papers from official sources</span></span>
+    <span class="stat"><span class="stat-num">{len(STUDY)}</span><span class="stat-label">free study PDFs</span></span>
+  </div>
+  <p class="honest-line"><strong>One honest limit:</strong> results are checked on the official board site — Result Hub routes you there and never hosts or checks a result itself. Free, no sign-up.</p>
+  <p><a class="btn on-dark" href="/notifications/">Latest notifications</a> <a class="btn on-dark" href="/boards/">Find your board</a></p>
 </section>
 <section class="checker" id="rh-finder">
+  <span class="eyebrow">Instant finder</span>
   <h2 style="margin-top:0">Find your board — <span class="hl">in under 30 seconds</span></h2>
   <p class="small">Pick your board and what you need: your route appears instantly, with no sign-up and no form to submit. If you are looking for a result, the finder takes you to the board's official website — the only place a result is checked.</p>
   <label>Your board
@@ -447,7 +459,8 @@ PAGES["index.html"] = page(
 </section>
 <script id="rh-data" type="application/json">{json.dumps(FINDER_DATA).replace('</', '<' + chr(92) + '/')}</script>
 {WATCH_HTML}
-<section>
+<section class="band band-tint">
+  <span class="eyebrow">Freshest first</span>
   <h2>Latest official notifications</h2>
   <p class="small">The freshest verified notice from each of nine boards — ordered by the date printed on the board's own listing; where a board's listing prints no date, by the date the notice was verified live on the official site ({CHECKED}).</p>
   <div class="cards">
@@ -455,7 +468,8 @@ PAGES["index.html"] = page(
   </div>
   <p><a href="/notifications/">All {len(NOTIFS)} verified notifications →</a></p>
 </section>
-<section>
+<section class="band band-white">
+  <span class="eyebrow">{len(BOARDS)} boards</span>
   <h2>Boards directory</h2>
   <p>Every board below has a verified official link. A board enters this directory only after its official website has been checked — the directory grows board by board.</p>
   <div class="ad-slot" data-slot="in-content"></div>
@@ -465,7 +479,8 @@ PAGES["index.html"] = page(
   <p><a href="/boards/">The full boards directory →</a></p>
 </section>
 {MYBOARDS_PANEL}
-<section>
+<section class="band band-tint">
+  <span class="eyebrow">Study resources</span>
   <h2>Past papers &amp; study material</h2>
   <div class="cards">
     <a class="card" href="/past-papers/"><span class="card-title">Past papers library</span><span class="card-ex">{len(PAPERS)} papers and official model papers sourced from board websites so far, organised by board, class and subject. Unsourced slots are shown empty — never filled with made-up files.</span><span class="card-go">Open the library →</span></a>
@@ -473,10 +488,17 @@ PAGES["index.html"] = page(
   </div>
 </section>
 <div class="note-box">
+  <span class="eyebrow">The method</span>
   <h2 style="margin-top:0">How Result Hub works</h2>
   <p><strong>1.</strong> We read each board's official website. <strong>2.</strong> A notice is listed here only with the board's own title, dates and facts. <strong>3.</strong> Every page links to the official source, where you confirm it — and where results are always checked. If a board has published nothing new, its page says so instead of inventing news.</p>
 </div>
 {FAQ_HTML}
+<section class="closing-band">
+  <span class="eyebrow on-dark">Result Hub</span>
+  <h2>Every board notice, <span class="hl">in one place.</span></h2>
+  <p>Find the notice here, then confirm it where it counts — on your board's official website. Result Hub routes you there and never hosts or checks a result itself.</p>
+  <p><a class="btn" href="/boards/">Find your board</a></p>
+</section>
 """, FAQ_LD)
 
 # ------------------------------------------------------------------ notifications index
