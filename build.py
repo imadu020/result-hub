@@ -272,8 +272,9 @@ def add_btn(item_id, label, href, kind):
 
 MYBOARDS_PANEL = """<section class="myhub-panel" data-myboards>
   <h2 style="margin-top:0">My Boards</h2>
-  <p class="small">Your saved boards, exam and session — stored <strong>only in this browser</strong> (device-only: no account, and nothing is sent to us). Saving a board never changes where results live: they are checked on each board's official site.</p>
+  <p class="small">Your saved boards, exam and session — stored <strong>only in this browser</strong> (device-only: no account, and nothing is sent to us). Saving a board never changes where results live: they are checked on each board's official site. Under each saved board, one progress line is built only from what this browser itself tracks: the papers you added and ticked in your download list, and the notification pages you have opened.</p>
   <div class="mb-list" data-mb-list></div>
+  <div data-mb-progress-list></div>
   <div class="mb-prefs">
     <label>My exam
       <select data-mb-exam>
@@ -306,8 +307,79 @@ FINDER_DATA = {
     "notifs": [{"board": n["board"], "type": n["type"], "slug": n["slug"],
                 "title": n["title"], "announced": n["announced"]} for n in NOTIFICATIONS],
     "paperCounts": {b["slug"]: sum(1 for p in PAPERS if p["board"] == b["slug"]) for b in BOARDS},
+    "paperBoards": [p["board"] for p in PAPERS],
 }
 FINDER_TYPES = sorted(set(n["type"] for n in NOTIFICATIONS))
+
+# ------------------------------------------------------- Wave D: Result watch
+# A board joins the homepage "Result watch" strip ONLY when one of its own
+# verified notifications states a date (the `event` field — the date printed
+# in the board's notice itself) that is still in the future. The countdown
+# runs to the earliest such stated date. No date is ever estimated or
+# carried over from last year: a board whose notices state no future date
+# appears in the plain list underneath with the words "no date announced
+# yet", and never with a countdown.
+import datetime as _dt
+
+_MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
+                "August", "September", "October", "November", "December"]
+_MONTH_NUM = {name: i + 1 for i, name in enumerate(_MONTH_NAMES)}
+_EVENT_DATE_RE = re.compile(r"(\d{1,2}) (" + "|".join(_MONTH_NAMES) + r") (\d{4})")
+
+
+def _stated_dates(text):
+    out = []
+    for m in _EVENT_DATE_RE.finditer(text or ""):
+        try:
+            out.append(_dt.date(int(m.group(3)), _MONTH_NUM[m.group(2)], int(m.group(1))))
+        except ValueError:
+            pass
+    return out
+
+
+def _fmt_date(d):
+    return f"{d.day} {_MONTH_NAMES[d.month - 1]} {d.year}"
+
+
+_TODAY = _dt.date.today()
+WATCH = []  # (watch_date, board, notification) — soonest first
+for _b in BOARDS:
+    _cands = []
+    for _n in NOTIFS:
+        if _n["board"] != _b["slug"]:
+            continue
+        for _d in _stated_dates(_n["event"]):
+            if _d > _TODAY:
+                _cands.append((_d, _n))
+    if _cands:
+        _cands.sort(key=lambda t: t[0])
+        WATCH.append((_cands[0][0], _b, _cands[0][1]))
+WATCH.sort(key=lambda t: t[0])
+WATCH_SLUGS = {b["slug"] for _, b, _ in WATCH}
+WATCH_NONE = [b for b in BOARDS if b["slug"] not in WATCH_SLUGS]
+
+
+def watch_card(d, b, n):
+    return (f'<div class="card watch-card" data-watch-board="{b["slug"]}" data-watch-date="{d.isoformat()}">'
+            f'<span><span class="tag">{n["type"]}</span><span class="tag plain">{n["level"]}</span></span>'
+            f'<span class="card-title">{b["name"]}: {n["title"]}</span>'
+            f'<span class="card-ex">Date stated in the board\'s own notice: “{n["event"]}”</span>'
+            f'<span class="card-go"><span class="watch-count" data-countdown-to="{d.isoformat()}" '
+            f'data-date-label="{_fmt_date(d)}">Stated date: {_fmt_date(d)}</span></span>'
+            f'<span class="card-go"><a href="/notifications/{n["slug"]}/">Read the notice →</a> · '
+            f'<a href="{b["official"]}" target="_blank" rel="noopener">Official board site →</a></span></div>')
+
+
+WATCH_HTML = """<section class="watch" data-result-watch>
+  <h2>Result <span class="hl">watch</span></h2>
+  <p class="small">A board appears here only when one of its own published notices states a date — and the countdown runs to exactly that stated date, never to a guess, a rumour or last year's pattern. When the day comes, the result itself opens on the board's official site: Result Hub routes you there and never hosts or checks a result.</p>
+""" + (('<div class="cards">' + "".join(watch_card(d, b, n) for d, b, n in WATCH) + "</div>") if WATCH else
+       '<p>No board\'s verified notices state an upcoming date right now — this strip fills in only when a board publishes one.</p>') + """
+  <h3>Every other board</h3>
+  <ul class="watch-none">
+""" + "".join(f'    <li><a href="/boards/{b["slug"]}/">{b["name"]}</a> — no date announced yet</li>\n' for b in WATCH_NONE) + """  </ul>
+</section>
+"""
 
 PAGES = {}
 
@@ -374,6 +446,7 @@ PAGES["index.html"] = page(
   <div id="rh-finder-result" aria-live="polite"></div>
 </section>
 <script id="rh-data" type="application/json">{json.dumps(FINDER_DATA).replace('</', '<' + chr(92) + '/')}</script>
+{WATCH_HTML}
 <section>
   <h2>Latest official notifications</h2>
   <p class="small">The freshest verified notice from each of nine boards — ordered by the date printed on the board's own listing; where a board's listing prints no date, by the date the notice was verified live on the official site ({CHECKED}).</p>
@@ -494,6 +567,7 @@ PAGES["boards/index.html"] = page(
 <section>
 {boards_sections}
 </section>
+<script id="rh-data" type="application/json">{json.dumps(FINDER_DATA).replace('</', '<' + chr(92) + '/')}</script>
 {MYBOARDS_PANEL}
 """)
 
@@ -656,7 +730,7 @@ PAGES["privacy/index.html"] = page(
 <section class="hero"><h1>Privacy</h1></section>
 <section>
 <p>Result Hub has no accounts and no forms that collect personal information. <strong>We never ask for your roll number, CNIC or any personal detail</strong> — results are checked on the board's official website, not here. This site shows ads served by Adsterra; ad partners may use cookies to show and measure ads.</p>
-<p>The “My Boards” saves and the download checklist are stored <strong>only in your own browser</strong> (localStorage on your device). They are never sent to us or to anyone else, and you can erase them any time by clearing your browser's site data.</p>
+<p>The “My Boards” saves, the download checklist and the record of which notification pages you have opened are stored <strong>only in your own browser</strong> (localStorage on your device). They are never sent to us or to anyone else, and you can erase them any time by clearing your browser's site data.</p>
 </section>""")
 
 PAGES["404.html"] = head("Page not found — Result Hub", "That page is not here.", "/404.html", noindex=True) + """

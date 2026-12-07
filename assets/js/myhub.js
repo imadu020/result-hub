@@ -1,6 +1,7 @@
 /* Result Hub — My Hub (Wave 4).
-   Device-only saved state: favourite boards + exam/session ("My Boards")
-   and a personal download checklist. Everything lives in this browser's
+   Device-only saved state: favourite boards + exam/session ("My Boards"),
+   a personal download checklist, and which notification pages have been
+   opened (for the per-board progress line). Everything lives in this browser's
    localStorage — no account, no sign-up, nothing is sent anywhere.
    Result Hub never hosts results: the finder routes to notification
    pages and to each board's official website, where results are checked. */
@@ -8,6 +9,7 @@
   "use strict";
   var MB_KEY = "rh_myboards_v1";
   var CL_KEY = "rh_checklist_v1";
+  var SEEN_KEY = "rh_seen_v1";
 
   function load(key, fallback) {
     try {
@@ -22,6 +24,62 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+
+  /* ------------------------------------------- Notifications opened (seen)
+     Opening a notification page records its slug on this device only. The
+     My Boards progress line counts these against the board's listed
+     notifications — nothing else is inferred or estimated. */
+  function markSeen() {
+    var m = /^\/notifications\/([a-z0-9-]+)\/?$/.exec(location.pathname);
+    if (!m) return;
+    var seen = load(SEEN_KEY, { slugs: [] });
+    if (!Array.isArray(seen.slugs)) seen.slugs = [];
+    if (seen.slugs.indexOf(m[1]) === -1) {
+      seen.slugs.push(m[1]);
+      save(SEEN_KEY, seen);
+    }
+  }
+
+  function siteData() {
+    var el = document.getElementById("rh-data");
+    if (!el) return null;
+    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+  }
+
+  /* One honest progress line per saved board, built ONLY from state this
+     browser actually tracks: papers of that board in the download list
+     (added vs ticked) and that board's notification pages opened. */
+  function boardProgress(slug, data) {
+    var cl = load(CL_KEY, { items: [], done: [] });
+    if (!Array.isArray(cl.items)) cl.items = [];
+    if (!Array.isArray(cl.done)) cl.done = [];
+    var seen = load(SEEN_KEY, { slugs: [] });
+    if (!Array.isArray(seen.slugs)) seen.slugs = [];
+    var paperBoards = data.paperBoards || [];
+    var added = 0, ticked = 0;
+    cl.items.forEach(function (x) {
+      var m = /^paper-(\d+)$/.exec(x.id);
+      if (m && paperBoards[Number(m[1])] === slug) {
+        added++;
+        if (cl.done.indexOf(x.id) !== -1) ticked++;
+      }
+    });
+    var papersPart = added
+      ? ticked + " of " + added + " paper" + (added === 1 ? "" : "s") + " ticked"
+      : "no papers in your list yet";
+    var total = 0, seenCount = 0;
+    (data.notifs || []).forEach(function (n) {
+      if (n.board === slug) {
+        total++;
+        if (seen.slugs.indexOf(n.slug) !== -1) seenCount++;
+      }
+    });
+    var notifPart;
+    if (!total) notifPart = "no notifications listed for this board yet";
+    else if (seenCount >= total) notifPart = "notifications up to date";
+    else notifPart = seenCount + " of " + total + " notifications opened";
+    return papersPart + " · " + notifPart;
   }
 
   /* ---------------------------------------------------------- My Boards */
@@ -63,6 +121,18 @@
             '<button type="button" class="mb-x" data-mb-remove="' + esc(slug) + '" aria-label="Remove ' + esc(label) + '">×</button></span>';
         }).join("");
       }
+      var progHost = panel.querySelector("[data-mb-progress-list]");
+      if (progHost) {
+        var data = siteData();
+        if (!mb.boards.length || !data) {
+          progHost.innerHTML = "";
+        } else {
+          progHost.innerHTML = mb.boards.map(function (slug) {
+            return '<p class="mb-progress" data-mb-progress="' + esc(slug) + '"><strong>' +
+              esc(names[slug] || slug) + "</strong> — " + esc(boardProgress(slug, data)) + "</p>";
+          }).join("");
+        }
+      }
       var exam = panel.querySelector("[data-mb-exam]");
       var sess = panel.querySelector("[data-mb-session]");
       if (exam) exam.value = mb.exam || "";
@@ -101,6 +171,7 @@
       });
       paintAddButtons();
       renderChecklist();
+      renderMyBoards();
     }
   });
   document.addEventListener("change", function (ev) {
@@ -115,6 +186,7 @@
       if (!box.checked && i !== -1) cl.done.splice(i, 1);
       save(CL_KEY, cl);
       renderChecklist();
+      renderMyBoards();
     }
   });
 
@@ -171,8 +243,27 @@
       toggleChecklistItem({ id: rm.getAttribute("data-cl-remove") });
       paintAddButtons();
       renderChecklist();
+      renderMyBoards();
     }
   });
+
+  /* ---------------------------------------------- Result watch countdown
+     The date in data-countdown-to is copied at build time from the board's
+     own published notice — the only dates ever counted down to. */
+  function initCountdowns() {
+    document.querySelectorAll("[data-countdown-to]").forEach(function (el) {
+      var target = new Date(el.getAttribute("data-countdown-to") + "T00:00:00");
+      if (isNaN(target.getTime())) return;
+      var now = new Date();
+      now.setHours(0, 0, 0, 0);
+      var days = Math.round((target - now) / 86400000);
+      var label = el.getAttribute("data-date-label") || el.getAttribute("data-countdown-to");
+      if (days > 1) el.textContent = "In " + days + " days — " + label;
+      else if (days === 1) el.textContent = "Tomorrow — " + label;
+      else if (days === 0) el.textContent = "Today — " + label;
+      else el.textContent = "The date stated in this notice has passed — see the official board site for the board's latest notice";
+    });
+  }
 
   /* ------------------------------------------------------------ Finder */
   function initFinder() {
@@ -232,10 +323,12 @@
   }
 
   function init() {
+    markSeen();
     paintSaveButtons();
     renderMyBoards();
     paintAddButtons();
     renderChecklist();
+    initCountdowns();
     initFinder();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

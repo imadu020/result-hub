@@ -97,4 +97,9 @@ table.data .add-btn{margin-top:0;font-size:.85rem;padding:5px 10px;white-space:n
 .cl-item label{flex:1;cursor:pointer}
 .cl-item.done label{text-decoration:line-through;color:var(--muted)}
 .cl-go{font-weight:700;white-space:nowrap}
+.watch-none{columns:2;column-gap:28px;list-style:none;padding:0;margin:10px 0;font-size:.92rem}
+.watch-none li{margin:4px 0;break-inside:avoid}
+.watch-count{font-weight:800}
+.mb-progress{margin:6px 0;font-size:.95rem}
+@media (max-width:640px){.watch-none{columns:1}}
 @media (max-width:640px){h1{font-size:1.65rem}.site-head nav{margin-left:0}}
