@@ -30,7 +30,12 @@ DISCLAIMER = ("Result Hub collects official board notifications and study materi
               "always linked on the page.")
 
 BOARD = {b["slug"]: b for b in BOARDS}
-NOTIFS = sorted(NOTIFICATIONS, key=lambda n: n["announced_iso"] or "0000", reverse=True)
+# Latest-first ordering: by the date printed on the board's listing; a
+# notice whose listing prints no date is ordered by the date it was
+# verified live on the official site (its `checked` date, ISO below) —
+# it was the board's current notice on that day.
+SEEN_ISO = "2026-12-07"
+NOTIFS = sorted(NOTIFICATIONS, key=lambda n: n["announced_iso"] or SEEN_ISO, reverse=True)
 
 NAV = [("Notifications", "/notifications/"), ("Boards", "/boards/"), ("Past Papers", "/past-papers/"),
        ("Study Material", "/study-material/"), ("About", "/about/")]
@@ -248,7 +253,16 @@ def paper_link(p):
 PAGES = {}
 
 # ------------------------------------------------------------------ home
-latest = NOTIFS[:9]
+# Homepage rail: the freshest verified notice from each of the nine
+# most-recently-active boards — breadth first, so one board's long list
+# never fills the whole rail. NOTIFS is already effective-date sorted,
+# so the first item seen per board is that board's freshest.
+_seen_boards, _rail = set(), []
+for _n in NOTIFS:
+    if _n["board"] not in _seen_boards:
+        _seen_boards.add(_n["board"])
+        _rail.append(_n)
+latest = _rail[:9]
 regions = []
 for b in BOARDS:
     if b["region"] not in regions:
@@ -283,6 +297,7 @@ PAGES["index.html"] = page(
 </section>
 <section>
   <h2>Latest official notifications</h2>
+  <p class="small">The freshest verified notice from each of nine boards — ordered by the date printed on the board's own listing; where a board's listing prints no date, by the date the notice was verified live on the official site ({CHECKED}).</p>
   <div class="cards">
     {''.join(notif_card(n) for n in latest)}
   </div>
@@ -463,7 +478,7 @@ PAGES["past-papers/index.html"] = page(
 <section class="hero">
   <span class="kicker">Official sources only</span>
   <h1>Past <span class="hl">papers</span></h1>
-  <p class="lede">Papers appear here only when they come from a board's own official website — {len(PAPERS)} verified so far. One honest note: FBISE does not keep a year-by-year past-paper archive; it publishes official model question papers instead, and those are what its section below links, labelled as model papers. Every download names its official source. If a board has not published a paper publicly, its slot below stays empty and says why.</p>
+  <p class="lede">Papers appear here only when they come from a board's own official website — {len(PAPERS)} verified so far. Two honest notes: FBISE does not keep a year-by-year past-paper archive — it publishes official model question papers and assessment frameworks instead, and its complete official set (100 documents) is listed below, labelled as model papers. BISE Gujranwala is the opposite: it runs a real official past-paper viewer (2021–2025), linked below paper by paper. Every entry names its official source. If a board has not published a paper publicly, its slot below stays empty and says why.</p>
 </section>
 <section>
 {paper_sections}
