@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://result-hub.pages.dev/sitemap.xml
