@@ -64,7 +64,7 @@ for dirpath, _dirs, files in os.walk(ROOT):
     for f in files:
         if f.endswith(".html"):
             pages.append(os.path.join(dirpath, f))
-check("121 built pages (incl. 404)", len(pages) == 121, str(len(pages)))
+check("126 built pages (incl. 404)", len(pages) == 126, str(len(pages)))
 
 home = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
 
@@ -122,8 +122,39 @@ check("paperBoards mapping embedded (120 entries)",
       home.count('"paperBoards"') == 1 and
       len(re.search(r'"paperBoards": \[([^\]]*)\]', home).group(1).split(",")) == 120)
 
+
+
+# ------------------------------------------------- 11 Dec SEO/query pass
+import html as _html
+for rel in ["guides/index.html",
+            "guides/how-to-check-board-result-by-roll-number/index.html",
+            "guides/how-to-find-board-date-sheet/index.html",
+            "guides/roll-number-slip-guide/index.html",
+            "guides/past-papers-vs-model-papers/index.html"]:
+    check(f"guide page built: {rel}", os.path.exists(os.path.join(ROOT, rel)))
+_bad = []
+for pth in pages:
+    if os.path.relpath(pth, ROOT) == "404.html":
+        continue
+    txt = open(pth, encoding="utf-8").read()
+    t = _html.unescape(re.search(r"<title>(.*?)</title>", txt, re.S).group(1))
+    d = _html.unescape(re.search(r'<meta name="description" content="(.*?)"', txt).group(1))
+    if len(t) > 60 or not 140 <= len(d) <= 160:
+        _bad.append((os.path.relpath(pth, ROOT), len(t), len(d)))
+check("all titles <=60 and descriptions 140-160 (decoded)", not _bad, str(_bad[:5]))
+_space = [os.path.relpath(pth, ROOT) for pth in pages
+          if re.search(r'href="https?://[^"]* [^"]*"', open(pth, encoding="utf-8").read())]
+check("no literal spaces in external hrefs", not _space, str(_space[:5]))
+_notif_idx = open(os.path.join(ROOT, "notifications/index.html"), encoding="utf-8").read()
+check("notifications filter bar present",
+      "data-filter-q" in _notif_idx and "data-filter-type" in _notif_idx)
+_papers_idx = open(os.path.join(ROOT, "past-papers/index.html"), encoding="utf-8").read()
+check("past papers filter bar present", "data-filter-q" in _papers_idx)
+_sitemap = open(os.path.join(ROOT, "sitemap.xml"), encoding="utf-8").read()
+check("sitemap has 125 urls (126 pages excl. 404)",
+      _sitemap.count("<loc>") == 125, str(_sitemap.count("<loc>")))
 print()
 if fails:
     print(f"{len(fails)} FAILURE(S): {fails}")
     sys.exit(1)
-print("ALL WAVE D STATIC TESTS PASSED")
+print("ALL WAVE D STATIC + SEO TESTS PASSED")

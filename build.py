@@ -39,7 +39,14 @@ SEEN_ISO = "2026-12-07"
 NOTIFS = sorted(NOTIFICATIONS, key=lambda n: n["announced_iso"] or SEEN_ISO, reverse=True)
 
 NAV = [("Notifications", "/notifications/"), ("Boards", "/boards/"), ("Past Papers", "/past-papers/"),
-       ("Study Material", "/study-material/"), ("About", "/about/")]
+       ("Study Material", "/study-material/"), ("Guides", "/guides/"), ("About", "/about/")]
+
+
+def urlq(u):
+    """Percent-encode literal spaces in official URLs (3 FBISE paper
+    sources carry them); browsers tolerate spaces in hrefs, validators
+    and some crawlers do not."""
+    return (u or "").replace(" ", "%20")
 
 
 # ------------------------------------------------------------ SEO fitting
@@ -110,8 +117,10 @@ def head(title, desc, path, ld_extra="", noindex=False):
     title = _htmlmod.escape(title, quote=True)
     desc = _htmlmod.escape(desc, quote=True)
     url = BASE + path
-    ld = ('{"@context":"https://schema.org","@type":"WebSite","name":"Result Hub","url":"' + BASE + '/"}')
-    robots = '<meta name="robots" content="noindex, follow">' if noindex else ''
+    ld = ('{"@context":"https://schema.org","@type":"WebSite","name":"Result Hub","url":"' + BASE +
+          '/","inLanguage":"en-PK","publisher":{"@type":"Organization","name":"Result Hub","url":"' + BASE + '/"}}')
+    robots = ('<meta name="robots" content="noindex, follow">' if noindex else
+              '<meta name="robots" content="index, follow, max-image-preview:large">')
     canon = '' if noindex else f'<link rel="canonical" href="{url}">'
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -129,9 +138,16 @@ def head(title, desc, path, ld_extra="", noindex=False):
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{BASE}/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Result Hub — Pakistan board notices from official sources">
+<meta property="og:locale" content="en_PK">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{desc}">
+<meta name="twitter:image" content="{BASE}/assets/og.png">
+<meta name="twitter:image:alt" content="Result Hub — Pakistan board notices from official sources">
+<meta name="theme-color" content="#EEFF41">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
@@ -147,13 +163,14 @@ def head(title, desc, path, ld_extra="", noindex=False):
 {ld_extra}
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-head">
   <div class="head-in">
     <a class="brand" href="/"><span class="mark"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="13" fill="#EEFF41"/><rect x="13" y="13" width="38" height="9" rx="4.5" fill="#0B0B0B"/><rect x="13" y="27" width="29" height="9" rx="4.5" fill="#0B0B0B"/><path d="M14 46 L24 55 L51 32" fill="none" stroke="#0B0B0B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Result<em>Hub</em></span></a>
-    <nav>{''.join(f'<a href="{h}">{t}</a>' for t, h in NAV)}</nav>
+    <nav aria-label="Main">{''.join(f'<a href="{h}">{t}</a>' for t, h in NAV)}</nav>
   </div>
 </header>
-<main>
+<main id="main">
 <div class="ad-slot leader-slot" data-slot="page-top"></div>
 """
 
@@ -293,15 +310,25 @@ def breadcrumb_ld(title, path, trail=None):
 
 
 def page(title, desc, path, body, ld_extra="", trail=None):
+    crumbs = ""
     if path != "/":
         ld_extra = ld_extra + breadcrumb_ld(title, path, trail)
-    return head(title, desc, path, ld_extra) + body + (directory() if path == "/" else "") + foot()
+        label = title.split(" — ")[0].split(" | ")[0].split(": ")[-1]
+        items = ['<a href="/">Home</a>']
+        items += [f'<a href="{h}">{n}</a>' for n, h in (trail or [])]
+        items.append(f'<span aria-current="page">{label}</span>')
+        crumbs = ('<nav class="crumbs" aria-label="Breadcrumb">' +
+                  ' <span aria-hidden="true">›</span> '.join(items) + "</nav>\n")
+    return head(title, desc, path, ld_extra) + crumbs + body + (directory() if path == "/" else "") + foot()
 
 
 def notif_card(n):
     b = BOARD[n["board"]]
     date = n["announced"] if n["announced"] else "Date not shown in the official listing"
-    return (f'<a class="card" href="/notifications/{n["slug"]}/">'
+    _search = _htmlmod.escape(
+        f'{b["name"]} {n["title"]} {n["type"]} {n["level"]}'.lower(), quote=True)
+    return (f'<a class="card" data-search="{_search}" data-type="{n["type"]}" '
+            f'href="/notifications/{n["slug"]}/">'
             f'<span><span class="tag">{n["type"]}</span><span class="tag plain">{n["level"]}</span></span>'
             f'<span class="card-title">{b["name"]}: {n["title"]}</span>'
             f'<span class="card-ex">{n["summary"][:150]}…</span>'
@@ -330,7 +357,7 @@ def board_card(b):
 def paper_link(p):
     if p["file"]:
         return f'<a href="/assets/papers/{p["file"]}">Download PDF</a>'
-    return f'<a href="{p["source"]}" target="_blank" rel="noopener">Read on the official site</a>'
+    return f'<a href="{urlq(p["source"])}" target="_blank" rel="noopener">Read on the official site</a>'
 
 
 # ------------------------------------------------------------ Wave 4: My Hub
@@ -479,6 +506,37 @@ for b in BOARDS:
     if b["region"] not in regions:
         regions.append(b["region"])
 
+# Query-led guides (11 Dec SEO pass): the searches students actually make
+# — how to check a result, find a date sheet, get a roll number slip, use
+# past vs model papers. Routing-only: no result is hosted, no board date
+# or SMS code is stated unless a board notice here states it.
+GUIDES = [
+    ("how-to-check-board-result-by-roll-number",
+     "How to Check Your Board Result by Roll Number",
+     "Check a matric or inter result the official way: find your board, "
+     "pick the right exam and session, and enter the roll number from "
+     "your slip on the board's own website."),
+    ("how-to-find-board-date-sheet",
+     "How to Find Your Board Date Sheet (Official)",
+     "Where date sheets are really published, how to tell an official "
+     "date sheet from a forwarded screenshot, and what to do while your "
+     "board has not issued one yet."),
+    ("roll-number-slip-guide",
+     "Roll Number Slip: How to Get It & What If It's Lost",
+     "What a roll number slip is, who issues it to regular and private "
+     "candidates, what to check on it, and the official route if it is "
+     "lost or wrong."),
+    ("past-papers-vs-model-papers",
+     "Past Papers vs Model Papers: Which to Solve?",
+     "The difference between a past paper, a model paper and a guess "
+     "paper — and how to use official papers from your own board to "
+     "prepare without wasting time on fakes."),
+]
+GUIDE_CARDS = "".join(
+    f'<a class="card" href="/guides/{slug}/"><span class="card-title">{t}</span>'
+    f'<span class="card-ex">{d}</span><span class="card-go">Read the guide →</span></a>'
+    for slug, t, d in GUIDES)
+
 FAQ_ITEMS = [
     ("Does Result Hub announce results?",
      "No. Result Hub never hosts or announces a result. When a board announces a result, we link you to the board's official website, where the result is checked with your own roll number. Any site that asks for money to 'show' your result faster is not official."),
@@ -566,6 +624,13 @@ PAGES["index.html"] = page(
   <h2 style="margin-top:0">How Result Hub works</h2>
   <p><strong>1.</strong> We read each board's official website. <strong>2.</strong> A notice is listed here only with the board's own title, dates and facts. <strong>3.</strong> Every page links to the official source, where you confirm it — and where results are always checked. If a board has published nothing new, its page says so instead of inventing news.</p>
 </div>
+<section class="band band-white">
+  <span class="eyebrow">Student guides</span>
+  <h2>How to check results, date sheets &amp; roll number slips</h2>
+  <p>Plain step-by-step guides for the jobs students search for most — each one routes you to your board's official website, where the result or schedule is final.</p>
+  <div class="cards">{GUIDE_CARDS}</div>
+  <p><a href="/guides/">All student guides →</a></p>
+</section>
 {FAQ_HTML}
 <section class="closing-band">
   <span class="eyebrow on-dark">Result Hub</span>
@@ -593,11 +658,25 @@ PAGES["notifications/index.html"] = page(
   <p class="lede">Every notification below was seen on the board's own official website. Titles and dates are the board's; the link on each page takes you to the official source. Result announcements route you to the board — Result Hub never shows a result itself.</p>
 </section>
 <section>
-  <div class="cards">
+  <h2>Search {len(NOTIFS)} verified notifications</h2>
+  <div class="filter-bar">
+    <label>Search by board, class or keyword
+      <input type="search" data-filter-q placeholder="e.g. Lahore date sheet, FBISE result, registration" autocomplete="off"></label>
+    <label>Type
+      <select data-filter-type>
+        <option value="">All types</option>
+        {''.join(f'<option value="{t}">{t} ({sum(1 for n in NOTIFS if n["type"] == t)})</option>' for t in FINDER_TYPES)}
+      </select></label>
+  </div>
+  <p class="small" data-filter-count aria-live="polite">Showing all {len(NOTIFS)} notifications.</p>
+  <div class="cards" data-filter-list>
     {''.join(notif_card(n) for n in NOTIFS)}
   </div>
+  <p data-filter-empty hidden>No verified notification matches that search yet. Try your board's name alone, or check the <a href="/boards/">boards directory</a> for its official website.</p>
+  <h2>Looking for something specific?</h2>
+  <p>New to board notices? Start with the guides: <a href="/guides/how-to-check-board-result-by-roll-number/">how to check your result by roll number</a>, <a href="/guides/how-to-find-board-date-sheet/">how to find your date sheet</a> and <a href="/guides/roll-number-slip-guide/">roll number slips explained</a>.</p>
 </section>
-""", items_ld)
+""", items_ld, trail=[])
 
 # ------------------------------------------------------------------ notification pages
 for n in NOTIFS:
@@ -623,8 +702,11 @@ for n in NOTIFS:
         ld["datePublished"] = n["announced_iso"]
     same_board = [m for m in NOTIFS
                   if m["board"] == n["board"] and m["slug"] != n["slug"]]
-    others = (same_board + [m for m in NOTIFS
-                            if m["board"] != n["board"]])[:3]
+    same_type = [m for m in NOTIFS if m["board"] != n["board"]
+                 and m["type"] == n["type"]]
+    rest = [m for m in NOTIFS if m["board"] != n["board"]
+            and m["type"] != n["type"]]
+    others = (same_board + same_type + rest)[:3]
     result_extra = " and check the result" if n["type"] == "Result Announcement" else ""
     PAGES[f"notifications/{n['slug']}/index.html"] = page(
         fit_title(f"{b['short']}: {_clean_title(n['title'])}"),
@@ -640,8 +722,8 @@ for n in NOTIFS:
   <div class="official-cta">
     <h2 style="margin-top:0">Confirm it on the official board site</h2>
     <p>Boards update and revise notices. The board's own page is the final word — open it to read the full notice{result_extra}.</p>
-    <p><a class="btn" href="{n['source']}" target="_blank" rel="noopener">Open the official source →</a></p>
-    <p class="small">Official source: {n['source']}</p>
+    <p><a class="btn" href="{urlq(n['source'])}" target="_blank" rel="noopener">Open the official source →</a></p>
+    <p class="small">Official source: {urlq(n['source'])}</p>
   </div>
   <p><a href="/boards/{b['slug']}/">More from {b['name']} →</a> · <a href="/notifications/">All notifications →</a></p>
   <h2>More notifications</h2>
@@ -692,7 +774,7 @@ for b in BOARDS:
         rows = "".join(
             f'<tr><td>{p["class"]}</td><td>{p["subject"]}</td><td>{p["year"]} · {p["session"]}</td>'
             f'<td>{paper_link(p)}</td></tr>' for p in ps)
-        papers_html = f'<h2>Past papers from the official site</h2><div class="table-wrap"><table class="data"><tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th></tr>{rows}</table></div>'
+        papers_html = f'<h2>Past papers from the official site</h2><div class="table-wrap"><table class="data"><tr><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Year</th><th scope="col">Paper</th></tr>{rows}</table></div>'
     else:
         papers_html = ('<h2>Past papers</h2><p>No paper from this board has been sourced from its official site yet. '
                        'The <a href="/past-papers/">past papers library</a> shows which slots are open — papers are added only from official sources.</p>')
@@ -720,10 +802,10 @@ for b in BOARDS:
     _board_faq_html = ("<h2>Questions students ask</h2>" + "".join(
         f"<h3>{q}</h3><p>{a}</p>" for q, a in _board_faq))
     PAGES[f"boards/{b['slug']}/index.html"] = page(
-        fit_title(f"{_short_name} — Notices & Official Site"),
-        fit_desc(f"{_short_name}: verified notifications, date sheets and "
-                 f"registration notices, the official website link, and "
-                 f"past papers from the official site."),
+        fit_title(f"{_short_name} Result, Date Sheet & Notices"),
+        fit_desc(f"{_short_name} result, date sheet and registration "
+                 f"notices: verified notifications, the official website "
+                 f"link to check your result, and official past papers."),
         f"/boards/{b['slug']}/", f"""
 <section class="hero">
   <span class="kicker">{b["region"]}</span>
@@ -732,9 +814,10 @@ for b in BOARDS:
 </section>
 <section>
   <div class="official-cta">
-    <h2 style="margin-top:0">The official website</h2>
-    <p>Check results, download date sheets and read notices on the board's own site:</p>
-    <p><a class="btn" href="{b['official']}" target="_blank" rel="noopener">{b['official'].replace('https://', '').replace('http://', '').rstrip('/')} →</a></p>
+    <h2 style="margin-top:0">Check your {b['short']} result on the official site</h2>
+    <p>Results, date sheets and roll number slips are final only on the board's own website — Result Hub routes you there and never hosts a result:</p>
+    <p><a class="btn" href="{urlq(b['official'])}" target="_blank" rel="noopener">{b['official'].replace('https://', '').replace('http://', '').rstrip('/')} →</a></p>
+    <p class="small">First time? <a href="/guides/how-to-check-board-result-by-roll-number/">How to check your result by roll number</a> · <a href="/guides/how-to-find-board-date-sheet/">How to find the date sheet</a> · <a href="/guides/roll-number-slip-guide/">Roll number slip guide</a></p>
   </div>
   <h2>Verified notifications</h2>
   {notif_html}
@@ -754,12 +837,13 @@ if PAPERS:
     for slug, ps in by_board.items():
         b = BOARD[slug]
         rows = "".join(
-            f'<tr><td>{p["class"]}</td><td>{p["subject"]}</td><td>{p["year"]} · {p["session"]}</td>'
+            f'<tr data-search="{_htmlmod.escape((b["short"] + " " + b["name"] + " " + p["class"] + " " + p["subject"] + " " + str(p["year"])).lower(), quote=True)}">'
+            f'<td>{p["class"]}</td><td>{p["subject"]}</td><td>{p["year"]} · {p["session"]}</td>'
             f'<td>{paper_link(p)}</td>'
-            f'<td><a href="{p["source"]}" target="_blank" rel="noopener">Official source</a></td>'
-            f'<td>{add_btn("paper-" + str(_paper_idx[id(p)]), b["name"] + ": " + p["class"] + " " + p["subject"] + " (" + str(p["year"]) + ")", p["source"], "Open on official site")}</td></tr>' for p in ps)
-        paper_sections += (f'<h2>{b["name"]}</h2><div class="table-wrap"><table class="data">'
-                           f'<tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th><th>Source</th><th>My list</th></tr>{rows}</table></div>')
+            f'<td><a href="{urlq(p["source"])}" target="_blank" rel="noopener">Official source</a></td>'
+            f'<td>{add_btn("paper-" + str(_paper_idx[id(p)]), b["name"] + ": " + p["class"] + " " + p["subject"] + " (" + str(p["year"]) + ")", urlq(p["source"]), "Open on official site")}</td></tr>' for p in ps)
+        paper_sections += (f'<section data-filter-section><h2>{b["name"]} past papers ({len(ps)})</h2><div class="table-wrap"><table class="data">'
+                           f'<tr><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Year</th><th scope="col">Paper</th><th scope="col">Source</th><th scope="col">My list</th></tr>{rows}</table></div></section>')
 else:
     paper_sections = "<p>The first officially sourced papers are being verified now and will appear here with their official source links.</p>"
 
@@ -777,11 +861,20 @@ PAGES["past-papers/index.html"] = page(
   <p class="lede">Papers appear here only when they come from a board's own official website — {len(PAPERS)} verified so far. Two honest notes: FBISE does not keep a year-by-year past-paper archive — it publishes official model question papers and assessment frameworks instead, and 100 of its official documents are listed below, labelled as model papers. BISE Gujranwala is the opposite: it runs a real official past-paper viewer (2021–2025), linked below paper by paper. Every entry names its official source. If a board has not published a paper publicly, its slot below stays empty and says why.</p>
 </section>
 <section>
+  <h2>Search {len(PAPERS)} official papers</h2>
+  <div class="filter-bar">
+    <label>Search by board, class or subject
+      <input type="search" data-filter-q placeholder="e.g. FBISE class 10 maths, Gujranwala physics" autocomplete="off"></label>
+  </div>
+  <p class="small" data-filter-count aria-live="polite">Showing all {len(PAPERS)} papers. Not sure what to solve first? Read <a href="/guides/past-papers-vs-model-papers/">past papers vs model papers</a>.</p>
+  <div data-filter-list>
 {paper_sections}
+  </div>
+  <p data-filter-empty hidden>No official paper matches that search yet — the open slots below show honestly which boards have not published papers we could source.</p>
 <div class="ad-slot" data-slot="in-content"></div>
 {CHECKLIST_PANEL}
 <h2>Open slots — not yet sourced from an official site</h2>
-<div class="table-wrap"><table class="data"><tr><th>Board</th><th>Level</th><th>Classes</th><th>Subjects</th><th>Status</th></tr>{unsourced_rows}</table></div>
+<div class="table-wrap"><table class="data"><tr><th scope="col">Board</th><th scope="col">Level</th><th scope="col">Classes</th><th scope="col">Subjects</th><th scope="col">Status</th></tr>{unsourced_rows}</table></div>
 <div class="note-box"><p><strong>Why so strict?</strong> The internet is full of 'past papers' that are actually guess papers, wrong-year scans or paid-site bait. A smaller library that is 100% official beats a big one you cannot trust in the exam hall.</p></div>
 </section>
 """)
@@ -817,7 +910,12 @@ PAGES["study-material/index.html"] = page(
 """, study_ld)
 
 for s in STUDY:
-    others = [t for t in STUDY if t["slug"] != s["slug"]][:3]
+    others = ([t for t in STUDY if t["slug"] != s["slug"]
+               and t["subject"] == s["subject"]] +
+              [t for t in STUDY if t["slug"] != s["slug"]
+               and t["subject"] != s["subject"] and t["level"] == s["level"]] +
+              [t for t in STUDY if t["slug"] != s["slug"]
+               and t["subject"] != s["subject"] and t["level"] != s["level"]])[:3]
     other_cards = "".join(
         f'<a class="card" href="/study-material/{t["slug"]}/"><span class="card-title">{t["title"]}</span>'
         f'<span class="card-ex">{t["desc"][:120]}…</span><span class="card-go">Free PDF →</span></a>' for t in others)
@@ -846,6 +944,175 @@ for s in STUDY:
   <p><a href="/past-papers/">Past papers library →</a> · <a href="/notifications/">Latest board notifications →</a></p>
 </section>
 """, trail=[("Study Material", "/study-material/")])
+
+# ------------------------------------------------------------------ guides
+def _guide_ld(slug, title, desc, faqs):
+    return ('<script type="application/ld+json">' + json.dumps({
+        "@context": "https://schema.org", "@type": "Article",
+        "headline": title, "description": desc,
+        "url": BASE + f"/guides/{slug}/", "inLanguage": "en-PK",
+        "dateModified": "2026-12-11",
+        "publisher": {"@type": "Organization", "name": "Result Hub",
+                      "url": BASE + "/"}}) + '</script>'
+            '<script type="application/ld+json">' + json.dumps({
+        "@context": "https://schema.org", "@type": "FAQPage",
+        "mainEntity": [{"@type": "Question", "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a}}
+                       for q, a in faqs]}) + '</script>')
+
+
+def _guide_faq_html(faqs):
+    return ("<h2>Questions students ask</h2>" +
+            "".join(f"<h3>{q}</h3><p>{a}</p>" for q, a in faqs))
+
+
+GUIDE_BODIES = {
+"how-to-check-board-result-by-roll-number": ([
+    ("Can I check my result on Result Hub?",
+     "No — and be careful with any site that says you can. Result Hub never hosts or announces results. It routes you to your board's official website, the only place your result is checked."),
+    ("What if the board website is not loading on result day?",
+     "Result-day traffic slows board sites down. Wait and try again rather than paying a stranger or entering your roll number on an unknown site. Some boards also publish a result gazette or an SMS service — use only the method your board's own notice states."),
+    ("My roll number shows no result. What now?",
+     "First re-check the exam, session and year you selected, and that the roll number is from the same session's slip. If it still shows nothing, contact your school or college, or the board office — only the board can correct its own record."),
+], """
+<p class="lede">Your result lives in exactly one place: the official website of the board that held your exam. This guide walks you there without the fake “result announced” pages in between.</p>
+<h2>Before you start: three things to have ready</h2>
+<ul class="notes">
+<li><strong>Your board's name</strong> — printed on your roll number slip. A Lahore roll number will not work on the Gujranwala board's site; each board checks only its own candidates.</li>
+<li><strong>Your roll number for this session</strong> — a 2nd annual (supplementary) exam issues a new slip, so use that session's number, not the 1st annual one.</li>
+<li><strong>Your class and exam</strong> — SSC Part-I (9th) and Part-II (10th), HSSC Part-I (11th) and Part-II (12th) are separate results, announced separately.</li>
+</ul>
+<h2>Step by step</h2>
+<p><strong>1. Find your board's official website.</strong> Use the <a href="/boards/">boards directory</a> — every link there was verified as the board's real site — or type the address from your roll number slip yourself. Do not trust a result link forwarded on WhatsApp or shown in a search ad.</p>
+<p><strong>2. Open the board's result section.</strong> On the official site, look for “Results” (some boards use a separate result portal linked from their homepage).</p>
+<p><strong>3. Select the right exam.</strong> Choose your class/part, the session (1st annual, 2nd annual/supplementary) and the year. Selecting the wrong session is the most common reason a correct roll number shows an old result or none.</p>
+<p><strong>4. Enter your roll number exactly as printed</strong> on the slip, complete any captcha the board shows, and submit. One wrong digit can display another candidate's result, so read the name on screen before celebrating or panicking.</p>
+<p><strong>5. Save the result.</strong> Screenshot or print the page for your records, then check every subject and your name's spelling. The online result is for information; the board's printed result card / detailed marks certificate is the official document, and any error in it is corrected through your institution and the board — promptly, while correction windows are open.</p>
+<h2>If the result is not out yet</h2>
+<p>A board announces its result date in its own notice or press release. Until then, any “expected date” on a third-party site is a guess, however confident it sounds. Result Hub lists a result notice only after seeing it on the board's official site — browse the <a href="/notifications/">verified notifications</a> or your board's page, and treat anything not there as unconfirmed.</p>
+<h2>Stay safe on result day</h2>
+<ul class="notes">
+<li>Checking your result on the official site is free. A page asking for money, a CNIC copy or a “processing fee” to show marks is not official.</li>
+<li>Never enter your roll number into a site you reached through an ad or a forwarded message without checking the address is your board's.</li>
+<li>Some boards also offer SMS or gazette routes — use only the code or document your board's own notice publishes.</li>
+</ul>
+"""),
+"how-to-find-board-date-sheet": ([
+    ("When does the date sheet come out?",
+     "Each board publishes its date sheet on its own schedule, usually after admission forms close and before the exams. There is no single national date — your board's official notice is the only reliable signal, and Result Hub lists it once verified there."),
+    ("Is a date sheet screenshot on social media real?",
+     "Treat it as unconfirmed until the same schedule appears on your board's official website. Screenshots are easy to edit and old date sheets recirculate every year with the year changed."),
+    ("The date sheet changed after I downloaded it. Which one counts?",
+     "The latest version on the board's official site. Boards issue revised date sheets; re-check the official source close to the exams instead of relying on an old download."),
+], """
+<p class="lede">The date sheet — which paper on which day, morning or evening — is issued by your board and published on its official website. Everything else is a copy, and copies go stale.</p>
+<h2>Where the official date sheet appears</h2>
+<p><strong>1. Your board's official website</strong> — in its notifications / date sheet section. Start from the <a href="/boards/">boards directory</a> so you land on the real site, not a look-alike.</p>
+<p><strong>2. Result Hub's verified notifications</strong> — when a board publishes a date-sheet notice, it is listed on the <a href="/notifications/">notifications page</a> and on that board's page here, with a link to the official source. If your board's page shows no date-sheet notice yet, the board has not published one that we could verify — that is the honest answer, not a missing page.</p>
+<p><strong>3. Your school or college</strong> — institutions receive board circulars and can confirm which schedule applies to your group and subjects.</p>
+<h2>How to read it without mistakes</h2>
+<ul class="notes">
+<li>Match the <strong>class/part and session</strong> first (SSC-I vs SSC-II, 1st vs 2nd annual) — downloading the neighbouring class's sheet is a classic error.</li>
+<li>Note the <strong>session timing</strong> for each paper (morning/evening) and your group; compulsory and elective papers can sit in different sessions.</li>
+<li>Check the <strong>exam centre</strong> separately — it is printed on your <a href="/guides/roll-number-slip-guide/">roll number slip</a>, not decided by the date sheet.</li>
+<li>Download the official PDF and keep it, then <strong>re-check the official page</strong> a few days before the first paper in case the board issued a revision.</li>
+</ul>
+<h2>While you wait for it</h2>
+<p>No date sheet yet does not mean no preparation. Admission and registration notices usually appear first and tell you the exam session is being set up — watch your board's page here. Meanwhile, solve <a href="/past-papers/">official past papers</a> and <a href="/study-material/">free solved notes</a> so the schedule, when it lands, only decides your revision order.</p>
+<h2>Red flags</h2>
+<ul class="notes">
+<li>A date sheet with no board name, logo or notice number, shared only as an image.</li>
+<li>Dates that clash with your board's own admission schedule (exams cannot start before forms close).</li>
+<li>Any site charging money to “unlock” the date sheet — boards publish it free.</li>
+</ul>
+"""),
+"roll-number-slip-guide": ([
+    ("When are roll number slips issued?",
+     "Boards issue slips after admission forms are processed and before the exams; the exact timing is announced in the board's own notice. Regular candidates normally receive theirs through their school or college."),
+    ("Can I sit the exam without my slip?",
+     "Do not assume so. The slip is your entry document and names your centre. If it is lost or never arrived, contact your institution or the board office before the first paper — only they can reissue or authorise an alternative."),
+    ("My name or subjects are wrong on the slip. What do I do?",
+     "Report it immediately through your school or college (or directly to the board if you are a private candidate). Corrections are far easier before the exams than after the result."),
+], """
+<p class="lede">Your roll number slip (admit card) is the one document that ties you to your board exam: it carries your roll number, subjects, group and exam centre. Guard it like your result depends on it — it does.</p>
+<h2>Who issues it</h2>
+<p>The board issues the slip; how it reaches you depends on how you registered. <strong>Regular candidates</strong> normally collect it from their school or college, which submits the admission forms. <strong>Private candidates</strong> follow the board's own instructions in its admission notice — collection from the board office or download from the official website, whichever that board states. Some boards also publish roll-number-slip notices online; when verified, they appear in our <a href="/notifications/">notifications</a> and on the board's page in the <a href="/boards/">directory</a>.</p>
+<h2>Check these five things the day you receive it</h2>
+<ul class="notes">
+<li>Your <strong>name and father's name</strong> spelling — errors here follow you onto the result card and certificate.</li>
+<li>The <strong>roll number</strong> itself; photograph the slip so you always have the number for result day.</li>
+<li>Your <strong>subjects and group</strong> match what you actually studied and entered for.</li>
+<li>The <strong>exam centre</strong> name and address — visit or locate it before the first paper if it is unfamiliar.</li>
+<li>The <strong>session</strong> (1st annual / 2nd annual) — each session issues a fresh slip with a fresh number.</li>
+</ul>
+<h2>If the slip is lost, late or wrong</h2>
+<p>Act before the exams, not at the centre gate. Regular candidates go to their institution first — it holds your admission record and deals with the board on your behalf. Private candidates contact the board office through the official website or in person with their registration details. Result Hub cannot reissue a slip or look up a roll number; no honest third-party site can. Anyone offering to “recover” your slip for a fee is selling something only the board controls.</p>
+<h2>After the exams</h2>
+<p>Keep the slip until your result is out and your result card is in hand. You will need the roll number to <a href="/guides/how-to-check-board-result-by-roll-number/">check the result online</a>, and the slip is your proof of which session and subjects you sat if anything on the result looks wrong.</p>
+"""),
+"past-papers-vs-model-papers": ([
+    ("Are model papers the actual exam paper?",
+     "No. A model paper shows the pattern — sections, marks and question style — with sample questions. The real paper is set separately; anyone selling a 'leaked' paper is running a scam."),
+    ("How many past papers should I solve?",
+     "Quality beats quantity: solve a few recent official papers for each subject under timed conditions, mark them honestly, and revise the topics where you lost marks."),
+    ("Where do I get official papers free?",
+     "From your board's own website. Result Hub's past papers library links only papers sourced from official board sites, and shows empty slots honestly where a board has published none."),
+], """
+<p class="lede">Past papers, model papers and guess papers are three different things, and mixing them up wastes the weeks before your board exam. Here is what each one really is.</p>
+<h2>The three kinds, honestly</h2>
+<div class="table-wrap"><table class="data">
+<tr><th scope="col">Kind</th><th scope="col">What it is</th><th scope="col">Trust it for</th></tr>
+<tr><td><strong>Past paper</strong></td><td>The actual question paper from a previous exam session, published by the board.</td><td>Real difficulty, repeated topics, time practice.</td></tr>
+<tr><td><strong>Model paper</strong></td><td>An official sample showing the current pattern: sections, marks distribution and question style.</td><td>Knowing the format before you practise — essential when the pattern has changed.</td></tr>
+<tr><td><strong>Guess paper</strong></td><td>A third party's prediction of likely questions. Not issued by any board.</td><td>Nothing official. At best revision prompts; at worst, money lost.</td></tr>
+</table></div>
+<h2>How to use them in the right order</h2>
+<p><strong>1. Start with the model paper</strong> for your class and subject so the sections and marks are familiar. <strong>2. Solve past papers under exam timing</strong> — same hours, no notes — then mark against the book, not against hope. <strong>3. Keep a mistake list</strong> per subject and revise those topics with <a href="/study-material/">solved notes</a> before the next paper. <strong>4. Prefer your own board's papers</strong>: patterns and weightage differ between boards, so another board's paper is extra practice, not a substitute.</p>
+<h2>Getting official papers free</h2>
+<p>Boards publish papers on their own websites — some keep past-paper archives, others publish model papers and assessment frameworks instead. Our <a href="/past-papers/">past papers library</a> links only what was sourced from official board sites, organised by board, class and subject, and labels empty slots instead of filling them with third-party scans. If your board's slot is empty, its official website in the <a href="/boards/">boards directory</a> is the place to watch.</p>
+<h2>Red flags</h2>
+<ul class="notes">
+<li>“Leaked paper” or “100% guess” sold before the exam — a scam, and using leaked material can get a candidate disqualified.</li>
+<li>Solved papers with no board, year or session named — you cannot tell what you are practising.</li>
+<li>Downloads that demand payment or personal details for a paper the board publishes free.</li>
+</ul>
+"""),
+}
+
+PAGES["guides/index.html"] = page(
+    "Student Guides — Results, Date Sheets & Slips | Result Hub",
+    fit_desc("Step-by-step student guides: how to check a board result by roll number, find the official date sheet, get a roll number slip, and use past papers."),
+    "/guides/", f"""
+<section class="hero">
+  <span class="kicker">Plain steps · Official routes only</span>
+  <h1>Student <span class="hl">guides</span></h1>
+  <p class="lede">The jobs every board student has to do, explained without rumours: checking a result, finding a date sheet, handling a roll number slip, and preparing with official papers. Every guide routes you to your board's official website — where results and schedules are final.</p>
+</section>
+<section>
+  <div class="cards">{GUIDE_CARDS}</div>
+  <p>Looking for your board first? Open the <a href="/boards/">boards directory</a> or the <a href="/notifications/">latest verified notifications</a>.</p>
+</section>
+""")
+
+for _slug, _title, _desc in GUIDES:
+    _faqs, _body = GUIDE_BODIES[_slug]
+    _others = "".join(
+        f'<a class="card" href="/guides/{s}/"><span class="card-title">{t}</span>'
+        f'<span class="card-ex">{d}</span><span class="card-go">Read the guide →</span></a>'
+        for s, t, d in GUIDES if s != _slug)
+    PAGES[f"guides/{_slug}/index.html"] = page(
+        fit_title(_title), fit_desc(_desc), f"/guides/{_slug}/", f"""
+<section class="hero">
+  <span class="kicker">Student guide · Official routes only</span>
+  <h1>{_title}</h1>
+</section>
+<section>
+{_body}
+{_guide_faq_html(_faqs)}
+<h2>More student guides</h2>
+<div class="cards">{_others}</div>
+</section>
+""", _guide_ld(_slug, _title, _desc, _faqs), trail=[("Guides", "/guides/")])
 
 # ------------------------------------------------------------------ about / privacy / 404
 PAGES["about/index.html"] = page(

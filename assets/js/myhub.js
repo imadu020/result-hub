@@ -322,7 +322,46 @@
     run();
   }
 
+  /* Search/filter bars (notifications + past papers indexes): filters
+     the already-rendered cards/rows on this device only. */
+  function initFilters() {
+    var q = document.querySelector("[data-filter-q]");
+    var list = document.querySelector("[data-filter-list]");
+    if (!q || !list) return;
+    var typeSel = document.querySelector("[data-filter-type]");
+    var count = document.querySelector("[data-filter-count]");
+    var empty = document.querySelector("[data-filter-empty]");
+    var items = Array.prototype.slice.call(
+      list.querySelectorAll("[data-search]"));
+    var total = items.length;
+    function run() {
+      var syn = { maths: "math", matric: "ssc", inter: "hssc" };
+      var terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
+        .map(function (t) { return syn[t] || t; });
+      var type = typeSel ? typeSel.value : "";
+      var shown = 0;
+      items.forEach(function (el) {
+        var hay = el.getAttribute("data-search");
+        var ok = terms.every(function (t) { return hay.indexOf(t) !== -1; }) &&
+                 (!type || el.getAttribute("data-type") === type);
+        el.style.display = ok ? "" : "none";
+        if (ok) shown++;
+      });
+      list.querySelectorAll("[data-filter-section]").forEach(function (sec) {
+        var any = Array.prototype.some.call(
+          sec.querySelectorAll("[data-search]"),
+          function (el) { return el.style.display !== "none"; });
+        sec.style.display = any ? "" : "none";
+      });
+      if (count) count.textContent = "Showing " + shown + " of " + total + ".";
+      if (empty) empty.hidden = shown !== 0;
+    }
+    q.addEventListener("input", run);
+    if (typeSel) typeSel.addEventListener("change", run);
+  }
+
   function init() {
+    initFilters();
     markSeen();
     paintSaveButtons();
     renderMyBoards();

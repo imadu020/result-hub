@@ -195,3 +195,13 @@ table.data .add-btn{min-height:44px;padding:8px 12px}
 .hero h1,.hero .lede,.checker{animation:rh-rise .45s ease both}
 .checker{animation-delay:.08s}
 @media (max-width:640px){.head-in{gap:8px}.site-head nav a{padding:7px 9px}.official-cta,.note-box{padding:20px}}
+
+/* 11 Dec SEO/query pass: breadcrumbs, skip link, search filters.
+   Identity unchanged (#EEFF41 on white). */
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--accent);color:var(--ink);padding:10px 16px;font-weight:700;z-index:50}
+.skip-link:focus{left:8px;top:8px}
+.crumbs{max-width:1120px;margin:14px auto 0;padding:0 20px;font-size:.92rem;color:#33475c}
+.crumbs a{color:var(--ink);font-weight:600}
+.filter-bar{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0 8px}
+.filter-bar label{display:flex;flex-direction:column;gap:6px;font-weight:600;flex:1 1 260px}
+.filter-bar input,.filter-bar select{min-height:48px;font-size:16px;padding:10px 12px;border:2px solid var(--ink);border-radius:var(--r-s);font-family:inherit;background:#fff;color:var(--ink)}
