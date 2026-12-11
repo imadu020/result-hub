@@ -42,7 +42,73 @@ NAV = [("Notifications", "/notifications/"), ("Boards", "/boards/"), ("Past Pape
        ("Study Material", "/study-material/"), ("About", "/about/")]
 
 
+# ------------------------------------------------------------ SEO fitting
+# Titles must fit <=60 chars and descriptions 140-160 (11 Dec deep review:
+# 116/121 titles and 38 descriptions were out of range). The board's full
+# official title stays verbatim in the H1; only the <title> is fitted.
+_ACRONYMS = {"SSC", "HSSC", "HSC", "BISE", "FBISE", "DIT", "DAE", "OMR",
+             "PBA", "AJK", "KP", "BIEK", "BSEK", "SBTE", "PBTE", "KPBTE",
+             "BBISE", "ICT", "ALP", "SOS", "IUASM", "II", "IX", "SSC-I",
+             "SSC-II", "HSSC-I", "HSSC-II", "HSCII", "PR"}
+_FILLER_PREFIX = re.compile(
+    r"^(press release|press note no\.?\s*\S+|notification|important "
+    r"(announcement|circular)|official notification)\s*(regarding|[-–—:])?\s*",
+    re.I)
+
+
+def _clean_title(t):
+    t = _FILLER_PREFIX.sub("", t.strip())
+    out = []
+    for w in t.split():
+        core = re.sub(r"[^A-Za-z/-]", "", w)
+        if core in _ACRONYMS:
+            out.append(w)
+        elif re.fullmatch(r"\d+(ST|ND|RD|TH)", w):
+            out.append(w.lower())
+        elif "-" in w and w.upper() == w and len(w) > 3:
+            out.append("-".join(p if p in _ACRONYMS else p.capitalize()
+                                for p in w.split("-")))
+        elif w.isupper() and len(w) > 2:
+            out.append(w.capitalize())
+        else:
+            out.append(w)
+    return " ".join(out)
+
+
+def _trunc(s, limit):
+    if len(s) <= limit:
+        return s
+    return s[:limit - 1].rsplit(" ", 1)[0].rstrip(" —-|,:;") + "…"
+
+
+def fit_title(base):
+    cand = base + " | Result Hub"
+    if len(cand) <= 60:
+        return cand
+    if len(base) <= 60:
+        return base
+    return _trunc(base, 47) + " | Result Hub"
+
+
+def fit_desc(text, suffix=" Official source linked — confirm it on the "
+                           "board's official website."):
+    text = " ".join(text.split())
+    if len(text) > 160:
+        return _trunc(text, 160)
+    if len(text) < 140:
+        need = 140 - len(text)
+        add = suffix if need >= 55 else (
+            " Confirm it on the board's official website." if need >= 24
+            else " Official source linked.")
+        text = text.rstrip(".") + "." + add
+    if len(text) > 160:
+        return _trunc(text, 160)
+    return text
+
+
 def head(title, desc, path, ld_extra="", noindex=False):
+    title = _htmlmod.escape(title, quote=True)
+    desc = _htmlmod.escape(desc, quote=True)
     url = BASE + path
     ld = ('{"@context":"https://schema.org","@type":"WebSite","name":"Result Hub","url":"' + BASE + '/"}')
     robots = '<meta name="robots" content="noindex, follow">' if noindex else ''
@@ -200,7 +266,7 @@ def foot():
 {sisters()}
 <footer class="site-foot">
   <div class="foot-in">
-  <p><strong>Result Hub</strong> — every board, every notice, from the official source. Checked {CHECKED}.</p>
+  <p><strong>Result Hub</strong> — every board, every notice, from the official source. Notices verified {CHECKED}; official links re-checked 11 December 2026.</p>
   <p class="small">{DISCLAIMER}</p>
   <p class="small"><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/#all-our-websites">All our websites</a> · <a href="https://araplhn.org/4/0ea3f7f35358126b13ede44aab41ec8c" target="_blank" rel="sponsored noopener">Sponsored</a></p>
   </div>
@@ -212,18 +278,23 @@ def foot():
 """
 
 
-def breadcrumb_ld(title, path):
-    label = title.split(" — ")[0].split(" | ")[0]
+def breadcrumb_ld(title, path, trail=None):
+    label = title.split(" — ")[0].split(" | ")[0].split(": ")[-1]
+    items = [{"@type": "ListItem", "position": 1, "name": "Result Hub",
+              "item": BASE + "/"}]
+    for name, href in (trail or []):
+        items.append({"@type": "ListItem", "position": len(items) + 1,
+                      "name": name, "item": BASE + href})
+    items.append({"@type": "ListItem", "position": len(items) + 1,
+                  "name": label, "item": BASE + path})
     data = {"@context": "https://schema.org", "@type": "BreadcrumbList",
-            "itemListElement": [
-                {"@type": "ListItem", "position": 1, "name": "Result Hub", "item": BASE + "/"},
-                {"@type": "ListItem", "position": 2, "name": label, "item": BASE + path}]}
+            "itemListElement": items}
     return '<script type="application/ld+json">' + json.dumps(data) + '</script>'
 
 
-def page(title, desc, path, body, ld_extra=""):
+def page(title, desc, path, body, ld_extra="", trail=None):
     if path != "/":
-        ld_extra = ld_extra + breadcrumb_ld(title, path)
+        ld_extra = ld_extra + breadcrumb_ld(title, path, trail)
     return head(title, desc, path, ld_extra) + body + (directory() if path == "/" else "") + foot()
 
 
@@ -381,7 +452,7 @@ def watch_card(d, b, n):
 WATCH_HTML = """<section class="watch" data-result-watch>
   <span class="eyebrow">Result watch</span>
   <h2>Result <span class="hl">watch</span></h2>
-  <p class="small">A board appears here only when one of its own published notices states a date — and the countdown runs to exactly that stated date, never to a guess, a rumour or last year's pattern. When the day comes, the result itself opens on the board's official site: Result Hub routes you there and never hosts or checks a result.</p>
+  <p class="small">A board appears here only when one of its own published notices states a date — and the countdown runs to exactly that stated date, never to a guess, a rumour or last year's pattern. The stated date is whatever the notice itself dates (an exam schedule, a deadline) — it is <strong>not a promised result date</strong>. When a result is announced, it opens on the board's official site: Result Hub routes you there and never hosts or checks a result.</p>
 """ + (('<div class="cards">' + "".join(watch_card(d, b, n) for d, b, n in WATCH) + "</div>") if WATCH else
        '<p>No board\'s verified notices state an upcoming date right now — this strip fills in only when a board publishes one.</p>') + """
   <h3>Every other board</h3>
@@ -426,8 +497,8 @@ FAQ_HTML = "<section>\n  <span class=\"eyebrow\">Honest answers</span>\n  <h2>Qu
     f"  <h3>{q}</h3>\n  <p>{a}</p>\n" for q, a in FAQ_ITEMS) + "</section>"
 
 PAGES["index.html"] = page(
-    "Result Hub — Board Notifications, Date Sheets, Past Papers & Study Material (Pakistan)",
-    f"Official notifications from {len(BOARDS)} Pakistan boards — date sheets, result announcements, registration schedules — each linked to the board's official site, plus past papers from official sources and free original study PDFs. We never host results.",
+    "Result Hub — Pakistan Board Notices, Date Sheets & Papers",
+    fit_desc(f"Official notifications from {len(BOARDS)} Pakistan boards — date sheets, result announcements and registration schedules, each linked to the board's official site."),
     "/", f"""
 <section class="hero hero-dark">
   <span class="eyebrow on-dark">All Pakistan boards · Official sources only</span>
@@ -513,8 +584,8 @@ items_ld = ('<script type="application/ld+json">' + json.dumps({
                         for i, n in enumerate(NOTIFS)]}) + '</script>')
 
 PAGES["notifications/index.html"] = page(
-    "Latest Board Notifications — Date Sheets, Results & Registration (Pakistan)",
-    f"All {len(NOTIFS)} verified official board notifications on Result Hub: date sheets, result announcements, registration and admission schedules — each one linked to the board's official website.",
+    "Board Notifications — Date Sheets & Results | Result Hub",
+    fit_desc(f"All {len(NOTIFS)} verified official board notifications: date sheets, result announcements, registration and admission schedules — each linked to the board's official website."),
     "/notifications/", f"""
 <section class="hero">
   <span class="kicker">Verified on official board sites · {CHECKED}</span>
@@ -543,15 +614,21 @@ for n in NOTIFS:
     fact_html = "".join(f'<div class="fact"><div class="f-label">{k}</div><div class="f-value">{v}</div></div>' for k, v in facts)
     ld = {"@context": "https://schema.org", "@type": "Article",
           "headline": b["name"] + ": " + n["title"],
+          "description": fit_desc(n["summary"]),
           "about": n["type"], "url": BASE + f"/notifications/{n['slug']}/",
-          "isBasedOn": n["source"]}
+          "isBasedOn": n["source"], "dateModified": "2026-12-07",
+          "publisher": {"@type": "Organization", "name": "Result Hub",
+                        "url": BASE + "/"}}
     if n["announced_iso"]:
         ld["datePublished"] = n["announced_iso"]
-    others = [m for m in NOTIFS if m["slug"] != n["slug"]][:3]
+    same_board = [m for m in NOTIFS
+                  if m["board"] == n["board"] and m["slug"] != n["slug"]]
+    others = (same_board + [m for m in NOTIFS
+                            if m["board"] != n["board"]])[:3]
     result_extra = " and check the result" if n["type"] == "Result Announcement" else ""
     PAGES[f"notifications/{n['slug']}/index.html"] = page(
-        f"{b['name']} — {n['title']} | Result Hub",
-        f"{n['summary'][:155]}",
+        fit_title(f"{b['short']}: {_clean_title(n['title'])}"),
+        fit_desc(n["summary"]),
         f"/notifications/{n['slug']}/", f"""
 <section class="hero">
   <span class="kicker">{n["type"]} · {b["name"]}</span>
@@ -567,10 +644,12 @@ for n in NOTIFS:
     <p class="small">Official source: {n['source']}</p>
   </div>
   <p><a href="/boards/{b['slug']}/">More from {b['name']} →</a> · <a href="/notifications/">All notifications →</a></p>
-  <h2>More latest notifications</h2>
+  <h2>More notifications</h2>
   <div class="cards">{''.join(notif_card(m) for m in others)}</div>
 </section>
-""", '<script type="application/ld+json">' + json.dumps(ld) + '</script>')
+""", '<script type="application/ld+json">' + json.dumps(ld) + '</script>',
+        trail=[("Notifications", "/notifications/"),
+               (b["name"], f"/boards/{b['slug']}/")])
 
 # ------------------------------------------------------------------ boards index
 region_groups = {}
@@ -580,21 +659,28 @@ boards_sections = ""
 for region, bs in region_groups.items():
     boards_sections += f'<h2>{region}</h2>\n<div class="cards">' + "".join(board_card(b) for b in bs) + "</div>\n"
 
+boards_ld = ('<script type="application/ld+json">' + json.dumps({
+    "@context": "https://schema.org", "@type": "ItemList",
+    "itemListElement": [{"@type": "ListItem", "position": i + 1,
+                         "url": BASE + f"/boards/{b['slug']}/",
+                         "name": b["name"]}
+                        for i, b in enumerate(BOARDS)]}) + '</script>')
+
 PAGES["boards/index.html"] = page(
-    "Pakistan Boards Directory — Official Websites of All BISE Boards | Result Hub",
-    f"Directory of {len(BOARDS)} Pakistan education boards with verified official website links: BISE boards of Khyber Pakhtunkhwa, Balochistan and AJK, plus technical boards.",
+    "Pakistan Boards Directory — Official Sites | Result Hub",
+    fit_desc(f"Directory of {len(BOARDS)} Pakistan education boards with verified official website links — every BISE board, FBISE, and the technical boards PBTE, SBTE and KPBTE."),
     "/boards/", f"""
 <section class="hero">
   <span class="kicker">Verified official links</span>
   <h1>Boards <span class="hl">directory</span></h1>
-  <p class="lede">Every board below links to its real official website — the only place a result, date sheet or schedule is final. Boards are added only after their official site has been verified — all 28 boards on the owner's list (every BISE board, FBISE, and the three technical boards) are now listed.</p>
+  <p class="lede">Every board below links to its real official website — the only place a result, date sheet or schedule is final. A board is listed only after its official site has been verified. All {len(BOARDS)} boards are listed: every BISE board, FBISE, and the three technical boards.</p>
 </section>
 <section>
 {boards_sections}
 </section>
 <script id="rh-data" type="application/json">{json.dumps(FINDER_DATA).replace('</', '<' + chr(92) + '/')}</script>
 {MYBOARDS_PANEL}
-""")
+""", boards_ld)
 
 # ------------------------------------------------------------------ board pages
 for b in BOARDS:
@@ -606,13 +692,38 @@ for b in BOARDS:
         rows = "".join(
             f'<tr><td>{p["class"]}</td><td>{p["subject"]}</td><td>{p["year"]} · {p["session"]}</td>'
             f'<td>{paper_link(p)}</td></tr>' for p in ps)
-        papers_html = f'<h2>Past papers from the official site</h2><table class="data"><tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th></tr>{rows}</table>'
+        papers_html = f'<h2>Past papers from the official site</h2><div class="table-wrap"><table class="data"><tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th></tr>{rows}</table></div>'
     else:
         papers_html = ('<h2>Past papers</h2><p>No paper from this board has been sourced from its official site yet. '
                        'The <a href="/past-papers/">past papers library</a> shows which slots are open — papers are added only from official sources.</p>')
+    _short_name = b["name"].split(" (")[0].split(" — ")[0]
+    _host = b["official"].replace("https://", "").replace("http://", "").rstrip("/")
+    _board_faq = [
+        (f"How do I check my {b['short']} result?",
+         f"Results are checked only on the board's official website, {_host}, "
+         "with your own roll number. Result Hub never hosts or announces "
+         "results — this page routes you to the official site."),
+        (f"Where is the {b['short']} date sheet published?",
+         "On the board's official website. When a date-sheet notice is "
+         "verified there, it is listed on this page with a link to the "
+         "official source — never copied from social media."),
+        (f"Is Result Hub the official {b['short']} website?",
+         f"No. Result Hub is an independent index of official notices. "
+         f"The board's own website is {_host}, and it is the final word "
+         "on every result, date sheet and schedule."),
+    ]
+    _board_faq_ld = ('<script type="application/ld+json">' + json.dumps({
+        "@context": "https://schema.org", "@type": "FAQPage",
+        "mainEntity": [{"@type": "Question", "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a}}
+                       for q, a in _board_faq]}) + '</script>')
+    _board_faq_html = ("<h2>Questions students ask</h2>" + "".join(
+        f"<h3>{q}</h3><p>{a}</p>" for q, a in _board_faq))
     PAGES[f"boards/{b['slug']}/index.html"] = page(
-        f"{b['name']} — Notifications, Date Sheets & Official Website | Result Hub",
-        f"{b['name']}: verified official notifications, date sheets and registration notices, the board's official website link, and past papers sourced from the official site.",
+        fit_title(f"{_short_name} — Notices & Official Site"),
+        fit_desc(f"{_short_name}: verified notifications, date sheets and "
+                 f"registration notices, the official website link, and "
+                 f"past papers from the official site."),
         f"/boards/{b['slug']}/", f"""
 <section class="hero">
   <span class="kicker">{b["region"]}</span>
@@ -629,8 +740,9 @@ for b in BOARDS:
   {notif_html}
   <div class="ad-slot" data-slot="in-content"></div>
   {papers_html}
+  {_board_faq_html}
 </section>
-""")
+""", _board_faq_ld, trail=[("Boards", "/boards/")])
 
 # ------------------------------------------------------------------ past papers
 if PAPERS:
@@ -646,8 +758,8 @@ if PAPERS:
             f'<td>{paper_link(p)}</td>'
             f'<td><a href="{p["source"]}" target="_blank" rel="noopener">Official source</a></td>'
             f'<td>{add_btn("paper-" + str(_paper_idx[id(p)]), b["name"] + ": " + p["class"] + " " + p["subject"] + " (" + str(p["year"]) + ")", p["source"], "Open on official site")}</td></tr>' for p in ps)
-        paper_sections += (f'<h2>{b["name"]}</h2><table class="data">'
-                           f'<tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th><th>Source</th><th>My list</th></tr>{rows}</table>')
+        paper_sections += (f'<h2>{b["name"]}</h2><div class="table-wrap"><table class="data">'
+                           f'<tr><th>Class</th><th>Subject</th><th>Year</th><th>Paper</th><th>Source</th><th>My list</th></tr>{rows}</table></div>')
 else:
     paper_sections = "<p>The first officially sourced papers are being verified now and will appear here with their official source links.</p>"
 
@@ -656,20 +768,20 @@ unsourced_rows = "".join(
     for a, bb, c, d, e in UNSOURCED)
 
 PAGES["past-papers/index.html"] = page(
-    "Past Papers — BISE & FBISE Papers from Official Board Sites | Result Hub",
-    "Download past papers sourced only from official board websites, organised by board, class, subject and year. Unsourced slots are shown honestly — no third-party scans, no fabricated files.",
+    "Past Papers from Official Board Sites | Result Hub",
+    fit_desc("Past papers sourced only from official board websites, by board, class, subject and year. Unsourced slots stay empty — no third-party scans, no fabricated files."),
     "/past-papers/", f"""
 <section class="hero">
   <span class="kicker">Official sources only</span>
   <h1>Past <span class="hl">papers</span></h1>
-  <p class="lede">Papers appear here only when they come from a board's own official website — {len(PAPERS)} verified so far. Two honest notes: FBISE does not keep a year-by-year past-paper archive — it publishes official model question papers and assessment frameworks instead, and its complete official set (100 documents) is listed below, labelled as model papers. BISE Gujranwala is the opposite: it runs a real official past-paper viewer (2021–2025), linked below paper by paper. Every entry names its official source. If a board has not published a paper publicly, its slot below stays empty and says why.</p>
+  <p class="lede">Papers appear here only when they come from a board's own official website — {len(PAPERS)} verified so far. Two honest notes: FBISE does not keep a year-by-year past-paper archive — it publishes official model question papers and assessment frameworks instead, and 100 of its official documents are listed below, labelled as model papers. BISE Gujranwala is the opposite: it runs a real official past-paper viewer (2021–2025), linked below paper by paper. Every entry names its official source. If a board has not published a paper publicly, its slot below stays empty and says why.</p>
 </section>
 <section>
 {paper_sections}
 <div class="ad-slot" data-slot="in-content"></div>
 {CHECKLIST_PANEL}
 <h2>Open slots — not yet sourced from an official site</h2>
-<table class="data"><tr><th>Board</th><th>Level</th><th>Classes</th><th>Subjects</th><th>Status</th></tr>{unsourced_rows}</table>
+<div class="table-wrap"><table class="data"><tr><th>Board</th><th>Level</th><th>Classes</th><th>Subjects</th><th>Status</th></tr>{unsourced_rows}</table></div>
 <div class="note-box"><p><strong>Why so strict?</strong> The internet is full of 'past papers' that are actually guess papers, wrong-year scans or paid-site bait. A smaller library that is 100% official beats a big one you cannot trust in the exam hall.</p></div>
 </section>
 """)
@@ -682,9 +794,16 @@ study_cards = "".join(
     f'<span class="card-ex">{s["desc"]}</span>'
     f'<span class="card-go">Free PDF →</span></a>' for s in STUDY)
 
+study_ld = ('<script type="application/ld+json">' + json.dumps({
+    "@context": "https://schema.org", "@type": "ItemList",
+    "itemListElement": [{"@type": "ListItem", "position": i + 1,
+                         "url": BASE + f"/study-material/{s['slug']}/",
+                         "name": s["title"]}
+                        for i, s in enumerate(STUDY)]}) + '</script>')
+
 PAGES["study-material/index.html"] = page(
-    "Free Study Material — Original Solved Notes PDFs (Matric & Inter) | Result Hub",
-    f"{len(STUDY)} free original study PDFs written in-house: solved matric maths units, physics numericals and English tenses — download with no sign-up.",
+    "Free Study Material — Solved Notes PDFs | Result Hub",
+    fit_desc(f"{len(STUDY)} free original study PDFs written in-house: solved matric maths units, physics numericals, chemistry, biology and English grammar — no sign-up."),
     "/study-material/", f"""
 <section class="hero">
   <span class="kicker">Original · In-house · Free</span>
@@ -695,16 +814,20 @@ PAGES["study-material/index.html"] = page(
   <div class="cards">{study_cards}</div>
 </section>
 {CHECKLIST_PANEL}
-""")
+""", study_ld)
 
 for s in STUDY:
     others = [t for t in STUDY if t["slug"] != s["slug"]][:3]
     other_cards = "".join(
         f'<a class="card" href="/study-material/{t["slug"]}/"><span class="card-title">{t["title"]}</span>'
         f'<span class="card-ex">{t["desc"][:120]}…</span><span class="card-go">Free PDF →</span></a>' for t in others)
+    _study_base = (s["title"].replace(", Solved Notes", "")
+                   .replace("Pakistan Studies", "Pak Studies"))
     PAGES[f"study-material/{s['slug']}/index.html"] = page(
-        f"{s['title']} — Free PDF | Result Hub",
-        f"{s['desc'][:155]}",
+        fit_title(_study_base + " — Free PDF"),
+        fit_desc(s["desc"],
+                 suffix=" Free original PDF from Result Hub — download "
+                        "with no sign-up."),
         f"/study-material/{s['slug']}/", f"""
 <section class="hero">
   <span class="kicker">{s['subject']} · {s['level']}</span>
@@ -722,12 +845,12 @@ for s in STUDY:
   <div class="cards">{other_cards}</div>
   <p><a href="/past-papers/">Past papers library →</a> · <a href="/notifications/">Latest board notifications →</a></p>
 </section>
-""")
+""", trail=[("Study Material", "/study-material/")])
 
 # ------------------------------------------------------------------ about / privacy / 404
 PAGES["about/index.html"] = page(
-    "About Result Hub — What It Is and What It Refuses to Do",
-    "Result Hub collects official notifications from Pakistan's education boards, past papers from official sources, and original free study material. It never hosts results and never invents a date.",
+    "About Result Hub — What It Refuses to Do | Result Hub",
+    fit_desc("Result Hub collects official notifications from Pakistan's education boards, past papers from official sources, and original free study material."),
     "/about/", f"""
 <section class="hero"><h1>About <span class="hl">Result Hub</span></h1></section>
 <section>
@@ -749,8 +872,8 @@ PAGES["about/index.html"] = page(
 </section>""")
 
 PAGES["privacy/index.html"] = page(
-    "Privacy — Result Hub",
-    "Result Hub is a static information site: no accounts, no uploads, and we never ask for your roll number.",
+    "Privacy — No Accounts, No Roll Numbers | Result Hub",
+    fit_desc("Result Hub is a static information site: no accounts, no uploads, and we never ask for your roll number. Saved boards stay only in your own browser."),
     "/privacy/", """
 <section class="hero"><h1>Privacy</h1></section>
 <section>
@@ -772,8 +895,14 @@ def build():
     _order = [_r for _r in PAGES if _r not in ("index.html", "404.html")]
     for rel, html in PAGES.items():
         if rel not in ("index.html", "404.html"):
-            _idx = _order.index(rel)
-            _picks = [_order[(_idx + _k) % len(_order)] for _k in range(1, len(_order))][:5]
+            # Related pages stay inside the same section (notifications
+            # link to notifications, boards to boards) instead of the
+            # arbitrary next-five-pages rotation this replaced.
+            _section = rel.split("/")[0]
+            _peers = [r for r in _order if r.split("/")[0] == _section]
+            _idx = _peers.index(rel)
+            _rot = [r for r in _peers[_idx + 1:] + _peers[:_idx] if r != rel]
+            _picks = (_rot + [r for r in _order if r not in _peers])[:5]
             _links = "".join(
                 f'<li><a href="/{_pp.replace("index.html", "")}">{_titles[_pp].split(" — ")[0].split(" | ")[0]}</a></li>'
                 for _pp in _picks)
@@ -786,7 +915,10 @@ def build():
             f.write(html)
     urls = [BASE + ("/" if rel == "index.html" else "/" + rel.replace("index.html", "")) for rel in PAGES if rel != "404.html"]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    sm += [f"<url><loc>{u}</loc></url>" for u in sorted(urls)]
+    # lastmod = build date: every page's content genuinely changes on a
+    # rebuild (titles, related links, watch strip), so this stays honest.
+    sm += [f"<url><loc>{u}</loc><lastmod>{_TODAY.isoformat()}</lastmod></url>"
+           for u in sorted(urls)]
     sm.append("</urlset>")
     with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write("\n".join(sm) + "\n")

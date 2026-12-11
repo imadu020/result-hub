@@ -168,3 +168,30 @@ table.data .add-btn{margin-top:0;font-size:.85rem;padding:5px 10px;white-space:n
 .hero-dark a:not(.btn):hover,.closing-band a:not(.btn):hover{background:var(--accent);color:var(--ink)}
 .cl-item input[type="checkbox"]{accent-color:var(--ink);width:18px;height:18px;flex:0 0 auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* ---- Deep review 11 Dec 2026: mobile targets, overflow, ad containment ----
+   Identity unchanged (#EEFF41). Fixes: nav/button tap targets were <44px,
+   card grids overflowed a 320px viewport (minmax 300px + page padding),
+   wide data tables pushed the page sideways, and a 728px leaderboard
+   iframe could overflow phones. */
+.site-head nav a{display:inline-flex;align-items:center;min-height:44px}
+.brand{min-height:44px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px}
+.save-btn,.add-btn{min-height:44px}
+table.data .add-btn{min-height:44px;padding:8px 12px}
+.mb-x{width:44px;height:44px}
+.mb-prefs select{font-size:16px;min-height:44px}
+.checker select{min-height:48px}
+.cards{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.sister-grid{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.fleet-grid{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:16px 0}
+.table-wrap table.data{margin:0;min-width:560px}
+.ad-slot{overflow:hidden;max-width:100%}
+.ad-slot iframe{max-width:100%}
+.fleet-group li a{display:inline-block;padding:6px 0}
+.watch-none li a{display:inline-block;padding:6px 0}
+.cl-go{display:inline-flex;align-items:center;min-height:44px}
+@keyframes rh-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.hero h1,.hero .lede,.checker{animation:rh-rise .45s ease both}
+.checker{animation-delay:.08s}
+@media (max-width:640px){.head-in{gap:8px}.site-head nav a{padding:7px 9px}.official-cta,.note-box{padding:20px}}
