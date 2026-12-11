@@ -112,7 +112,7 @@ check("colour #EEFF41 untouched", "--accent:#EEFF41" in css)
 check("routing-only wording on homepage (never hosts or checks a result)",
       "never hosts or checks a result" in home)
 check("footer sponsored link intact",
-      "https://araplhn.org/4/0110bf495a2c189b9300d76be3d8816a" in home)
+      "https://araplhn.org/4/0ea3f7f35358126b13ede44aab41ec8c" in home)
 check("My Boards progress host present on homepage",
       "data-mb-progress-list" in home)
 boards_page = open(os.path.join(ROOT, "boards/index.html"), encoding="utf-8").read()

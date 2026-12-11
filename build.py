@@ -202,7 +202,7 @@ def foot():
   <div class="foot-in">
   <p><strong>Result Hub</strong> — every board, every notice, from the official source. Checked {CHECKED}.</p>
   <p class="small">{DISCLAIMER}</p>
-  <p class="small"><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/#all-our-websites">All our websites</a> · <a href="https://araplhn.org/4/0110bf495a2c189b9300d76be3d8816a" target="_blank" rel="sponsored noopener">Sponsored</a></p>
+  <p class="small"><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/#all-our-websites">All our websites</a> · <a href="https://araplhn.org/4/0ea3f7f35358126b13ede44aab41ec8c" target="_blank" rel="sponsored noopener">Sponsored</a></p>
   </div>
 </footer>
 <script src="/assets/js/ads.js" defer></script>

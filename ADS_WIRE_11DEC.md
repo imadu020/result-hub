@@ -25,3 +25,14 @@ auto-rendered from `ADS_CONFIG`). Left byte-untouched per instructions
 
 Tests: Wave D static ALL PASSED · Wave D jsdom ALL PASSED ·
 `node --check assets/js/ads.js` clean.
+
+## Footer Sponsored link swap — 11 Dec 2026 (owner decision)
+
+Imad decided: swap the pre-existing hardcoded footer "Sponsored" link
+(foreign key `0110bf49…`, earning under another key) to Result Hub's own
+Smartlink (placement 32792884, key `0ea3f7f35358126b13ede44aab41ec8c`,
+invoke https://araplhn.org/4/0ea3f7f35358126b13ede44aab41ec8c).
+`build.py foot()` href replaced, label/presentation unchanged; Wave D
+static test updated to assert the own key. Rebuilt (121 pages): own key
+in all 121 built HTML files, foreign key in zero. Wave D static + jsdom
+ALL PASSED.
