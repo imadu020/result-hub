@@ -1,5 +1,7 @@
 # Result Hub
 
+
+**Live site: [https://result-hub.pages.dev/](https://result-hub.pages.dev/)** — Result Hub — official Pakistan board notifications, date sheets, past papers and free study material. Results are routed to official board sites, never hosted here.
 Official board notifications, past papers and free study material for all
 boards in Pakistan — built 7 December 2026 to the WebMint fleet pattern.
 
