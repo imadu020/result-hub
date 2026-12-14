@@ -137,7 +137,7 @@ def head(title, desc, path, ld_extra="", noindex=False):
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{BASE}/assets/og.png">
+<meta property="og:image" content="{BASE}/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Result Hub — Pakistan board notices from official sources">
@@ -145,7 +145,7 @@ def head(title, desc, path, ld_extra="", noindex=False):
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{desc}">
-<meta name="twitter:image" content="{BASE}/assets/og.png">
+<meta name="twitter:image" content="{BASE}/og-image.png">
 <meta name="twitter:image:alt" content="Result Hub — Pakistan board notices from official sources">
 <meta name="theme-color" content="#EEFF41">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -509,7 +509,8 @@ for b in BOARDS:
 # Query-led guides (11 Dec SEO pass): the searches students actually make
 # — how to check a result, find a date sheet, get a roll number slip, use
 # past vs model papers. Routing-only: no result is hosted, no board date
-# or SMS code is stated unless a board notice here states it.
+# SMS codes are labelled reported-2026 and must be confirmed on the
+# roll number slip / board notice; dashes where none is widely reported.
 GUIDES = [
     ("how-to-check-board-result-by-roll-number",
      "How to Check Your Board Result by Roll Number",
@@ -526,6 +527,16 @@ GUIDES = [
      "What a roll number slip is, who issues it to regular and private "
      "candidates, what to check on it, and the official route if it is "
      "lost or wrong."),
+    ("check-result-by-sms-codes",
+     "Check Board Result by SMS — Codes for All Boards",
+     "Board website down on result day? The reported SMS result code "
+     "for every Pakistan board, the exact message format, and how to "
+     "confirm the code on your roll number slip before you send."),
+    ("result-rechecking-guide",
+     "Result Rechecking Guide — Recounting, Not Re-marking",
+     "What board result rechecking really means (recounting, not "
+     "re-marking), how to apply through your board's official notice, "
+     "lost roll number slip and result-date honesty."),
     ("past-papers-vs-model-papers",
      "Past Papers vs Model Papers: Which to Solve?",
      "The difference between a past paper, a model paper and a guess "
@@ -951,7 +962,7 @@ def _guide_ld(slug, title, desc, faqs):
         "@context": "https://schema.org", "@type": "Article",
         "headline": title, "description": desc,
         "url": BASE + f"/guides/{slug}/", "inLanguage": "en-PK",
-        "dateModified": "2026-12-11",
+        "dateModified": "2026-12-14",
         "publisher": {"@type": "Organization", "name": "Result Hub",
                       "url": BASE + "/"}}) + '</script>'
             '<script type="application/ld+json">' + json.dumps({
@@ -964,6 +975,62 @@ def _guide_ld(slug, title, desc, faqs):
 def _guide_faq_html(faqs):
     return ("<h2>Questions students ask</h2>" +
             "".join(f"<h3>{q}</h3><p>{a}</p>" for q, a in faqs))
+
+
+# Reported 2026 SMS result codes (14 Dec 2026 SERP check: multiple
+# independent 2026 result guides agree on Punjab + FBISE; Sindh/KPK/AJK
+# reporting is thinner, marked *). Boards can change codes between
+# years — the page tells students the slip/official notice wins.
+SMS_CODES = {
+    "bise-lahore": ("800291", "Roll number only"),
+    "bise-gujranwala": ("800299", "Roll number only"),
+    "bise-faisalabad": ("800240", "Roll number only"),
+    "bise-rawalpindi": ("800296", "Roll number only"),
+    "bise-sargodha": ("800290", "Roll number only"),
+    "bise-multan": ("800293", "Roll number only"),
+    "bise-sahiwal": ("800292", "Roll number only"),
+    "bise-bahawalpur": ("800298", "Roll number only"),
+    "bise-dg-khan": ("800295", "Roll number only"),
+    "fbise": ("5050", "FB + space + roll number (e.g. FB 123456)"),
+    "bsek-karachi": ("8583*", "Roll number only (reported)"),
+    "bise-hyderabad": ("8583*", "Roll number only (reported)"),
+    "bise-sukkur": ("8583*", "Roll number only (reported)"),
+    "bise-larkana": ("8583*", "Roll number only (reported)"),
+    "bise-mirpurkhas": ("8583*", "Roll number only (reported)"),
+    "bise-peshawar": ("9818", "Roll number only (reported shared KPK code)"),
+    "bise-abbottabad": ("9818", "Roll number only (reported shared KPK code)"),
+    "bise-swat": ("9818", "Roll number only (reported shared KPK code)"),
+    "bise-mardan": ("9818", "Roll number only (reported shared KPK code)"),
+    "bise-kohat": ("9818", "Roll number only (reported shared KPK code)"),
+    "bise-bannu": ("9818", "Roll number only (reported shared KPK code)"),
+    "bise-dera-ismail-khan": ("9818", "Roll number only (reported shared KPK code)"),
+    "bise-ajk-mirpur": ("5050*", "Roll number only (reported — least documented)"),
+}
+def _sms_rows():
+    rows = []
+    for b in BOARDS:
+        code, fmt = SMS_CODES.get(b["slug"], ("—", "No widely reported SMS service — use the official website or gazette"))
+        rows.append(f'<tr><td><a href="/boards/{b["slug"]}/">{b["name"]}</a></td>'
+                    f'<td><strong>{code}</strong></td><td>{fmt}</td></tr>')
+    return "".join(rows)
+SMS_TABLE = ('<div class="table-wrap"><table class="data">'
+             '<tr><th scope="col">Board</th><th scope="col">SMS code</th>'
+             '<th scope="col">What to type</th></tr>' + _sms_rows() + '</table></div>')
+SMS_PICKER = (
+    '<div class="tool-box"><label for="sms-board"><strong>Pick your board</strong></label><br>'
+    '<select id="sms-board">' +
+    "".join(f'<option value="{b["slug"]}">{b["name"]}</option>' for b in BOARDS) +
+    '</select> <button type="button" id="sms-copy">Copy SMS details</button>'
+    '<p id="sms-out" aria-live="polite"></p></div>'
+    '<script>(function(){var C=' +
+    __import__("json").dumps({k: list(v) for k, v in SMS_CODES.items()}) +
+    ';var sel=document.getElementById("sms-board"),out=document.getElementById("sms-out");'
+    'try{var saved=localStorage.getItem("rh-sms-board");if(saved)sel.value=saved;}catch(e){}'
+    'function show(){var v=C[sel.value];out.textContent=v?("Send: "+v[1]+"  →  to "+v[0].replace("*","")+(v[0].indexOf("*")>-1?" (reported code — confirm on your slip first)":"")):"No widely reported SMS code for this board — check the result on its official website or in the gazette.";'
+    'try{localStorage.setItem("rh-sms-board",sel.value);}catch(e){}}'
+    'sel.addEventListener("change",show);show();'
+    'document.getElementById("sms-copy").addEventListener("click",function(){'
+    'if(navigator.clipboard)navigator.clipboard.writeText(out.textContent);});})();</script>')
 
 
 GUIDE_BODIES = {
@@ -1077,6 +1144,65 @@ GUIDE_BODIES = {
 <li>Downloads that demand payment or personal details for a paper the board publishes free.</li>
 </ul>
 """),
+"check-result-by-sms-codes": ([
+    ("How do I check my board result by SMS?",
+     "Type your roll number (for FBISE: FB, a space, then the roll number) and send it to your own board's SMS code from the table on this page. The reply is a short summary; subject-wise marks are on the board's official website."),
+    ("What is the BISE Lahore SMS code?",
+     "800291 — six digits. Pages listing 80029 are one digit short and will not return a result. Send only your roll number."),
+    ("The board website is down. Is SMS safe?",
+     "Yes, if you use your own board's code. SMS does not depend on the board's web server, works on any phone without internet, and normal messaging charges may apply. Never pay a stranger or enter your roll number on an unknown 'result checker' site instead."),
+    ("My board shows a dash in the table. What now?",
+     "That board has no widely reported SMS service, so use its official website (linked from our boards directory) or the result gazette PDF the board publishes. If your roll number slip prints a code, that code wins over anything online."),
+], """
+<p class="lede"><strong>Answer in 10 seconds:</strong> send only your roll number by SMS to your own board's code below (FBISE: <strong>FB + space + roll number</strong> to <strong>5050</strong>). The reply gives your overall result without internet — perfect when the board website will not load on result day. Codes are the reported 2026 codes; the code printed on your roll number slip or in your board's official notice always wins, because boards can change providers between years.</p>
+""" + SMS_PICKER + """
+<h2>SMS result codes for all boards</h2>
+""" + SMS_TABLE + """
+<p class="small">* Reported code with thinner documentation (Sindh 8583, AJK 5050) — confirm on your slip or the board's official site before result day. A dash means no widely reported SMS service; use the official website or gazette. Result Hub never hosts results — SMS replies come from your board, not from us.</p>
+<div dir="rtl" lang="ur"><h2>اردو میں خلاصہ</h2><p>اگر بورڈ کی ویب سائٹ نتیجے کے دن نہ کھلے تو اپنے بورڈ کے ایس ایم ایس کوڈ پر صرف اپنا رول نمبر بھیجیں (وفاقی بورڈ کے لیے FB لکھ کر رول نمبر 5050 پر بھیجیں)۔ کوڈ بھیجنے سے پہلے اپنی رول نمبر سلپ پر درج کوڈ سے ضرور تصدیق کریں، کیونکہ کوڈ بدل بھی سکتا ہے۔</p></div>
+<h2>Step by step</h2>
+<p><strong>1. Confirm your board</strong> from your roll number slip — a Lahore roll number returns nothing on another board's code. <strong>2. Check the code</strong> against your slip or the board's result notice (start from the <a href="/boards/">boards directory</a> for the real official site). <strong>3. Type exactly what the table says</strong> — usually the roll number alone, nothing else; extra words can break the reply. <strong>4. Send and wait a few minutes.</strong> Result-day floods delay replies; sending again and again only costs balance. <strong>5. Verify the name</strong> in the reply, then get subject-wise marks from the official website or gazette when you can — the SMS is a summary, and the printed result card is the official document.</p>
+<h2>SMS vs website vs gazette — honestly</h2>
+<div class="table-wrap"><table class="data">
+<tr><th scope="col">Method</th><th scope="col">What you get</th><th scope="col">Best when</th></tr>
+<tr><td><strong>SMS</strong></td><td>Short overall summary by text</td><td>Website down, no internet, basic phone</td></tr>
+<tr><td><strong>Official website</strong></td><td>Full subject-wise result card</td><td>You need every subject's marks — see the <a href="/guides/how-to-check-board-result-by-roll-number/">roll number guide</a></td></tr>
+<tr><td><strong>Result gazette</strong></td><td>Complete official PDF of every candidate; search your roll number inside it</td><td>Lost slip, checking a whole class, website and SMS both failing</td></tr>
+</table></div>
+<h2>If no reply comes</h2>
+<ul class="notes">
+<li>Re-check the code digit by digit — Lahore is <strong>800291</strong>, not 80029.</li>
+<li>Make sure the roll number is from <em>this</em> session's slip (2nd annual issues a new one) and the SIM has balance.</li>
+<li>Wait, then try the official website later in the day instead of paying any third-party "result service".</li>
+<li>Marks look wrong? That is a <a href="/guides/result-rechecking-guide/">rechecking</a> question for your board, within its deadline.</li>
+</ul>
+<p>✓ Free to read · ✓ No sign-up · ✓ Results routed to your board, never hosted here · ✓ Reported codes labelled, dashes where none is reported</p>
+"""),
+"result-rechecking-guide": ([
+    ("What is result rechecking — does it mean re-marking?",
+     "No. Rechecking re-adds your marks and verifies every answer was marked and the total transferred correctly. It does not re-judge your answers."),
+    ("How do I apply for rechecking?",
+     "Through your own board's official rechecking notice — form, fee and deadline are set per board and session. Result Hub links the official notice; confirm there before paying."),
+    ("Can I check my result if I lost my roll number slip?",
+     "Some boards offer name search or a gazette; otherwise recover the number via your school/college or board office, as covered in the roll number slip guide."),
+    ("When will my board result be announced?",
+     "Only on the date your board officially states. Result Hub lists announced dates from official notices and says not announced yet when there is none."),
+], """
+<p class="lede"><strong>Answer in 10 seconds:</strong> rechecking (recounting) means the board re-adds your marks and checks that every answer was marked — it is <em>not</em> re-marking, and the examiner does not re-judge your answers. Apply through your own board's official notice within its deadline, with its fee and form; Result Hub routes you to that official notice and never hosts results or takes applications. If a paper was genuinely unmarked or totalled wrong, rechecking fixes it; if you simply feel a mark was harsh, rechecking will not change it — know that before you pay.</p>
+<div dir="rtl" lang="ur"><h2>اردو میں خلاصہ</h2><p>ری چیکنگ کا مطلب ہے کہ بورڈ آپ کے نمبر دوبارہ جمع کرے گا اور دیکھے گا کہ ہر جواب پر نمبر لگا ہے یا نہیں۔ یہ دوبارہ مارکنگ نہیں ہوتی۔ درخواست اپنے بورڈ کے سرکاری نوٹس کے مطابق، مقررہ تاریخ کے اندر اور مقررہ فیس کے ساتھ دیں۔</p></div>
+<h2>What is rechecking — does it mean re-marking?</h2>
+<p>No. Rechecking/recounting verifies three things: every question was marked, the marks were added correctly, and the total was transferred correctly to your result. The quality judgement on each answer stands. Boards state this in their own notices, and it is the single most misunderstood point — students pay expecting a second opinion and receive an arithmetic check.</p>
+<h2>How do I apply for rechecking with my board?</h2>
+<p>Find your board on the <a href="/boards/">boards list</a>, open its official site from there, and follow its current rechecking notice: form, fee, deadline and where to submit are set by each board and change by session, so we route you to the official notice instead of copying figures that go stale. Watch <a href="/notifications/">board notifications</a> here for the rechecking announcement for your session, then confirm details on the board's own page before paying anything.</p>
+<h2>What if I lost my roll number slip — can I check by name?</h2>
+<p>Some boards offer name search or publish a gazette; others require the roll number. The <a href="/guides/roll-number-slip-guide/">roll number slip guide</a> covers recovering your number through your school/college and the board office route. For the result itself, the <a href="/guides/how-to-check-board-result-by-roll-number/">check result by roll number guide</a> walks through every board's official route, and the <a href="/guides/check-result-by-sms-codes/">SMS codes guide</a> covers the no-internet route.</p>
+<h2>When will my board result be announced?</h2>
+<p>Only when your board states a date — Result Hub lists announced dates from official notices and says "not announced yet" plainly when there is none, rather than guessing. Check your board's page and the notifications feed; beware pages that promise exact dates before the board does.</p>
+<h2>Where can I get past papers for my board and class?</h2>
+<p>The <a href="/past-papers/">past papers</a> section holds official papers by board and class, and <a href="/study-material/">study material</a> holds free solved notes — the most useful preparation for the next attempt, rechecking or not.</p>
+<p>✓ Official sources linked · ✓ Results routed, never hosted · ✓ No guessed dates or fees</p>
+"""),
+
 }
 
 PAGES["guides/index.html"] = page(
