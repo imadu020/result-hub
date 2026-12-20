@@ -171,7 +171,6 @@ def head(title, desc, path, ld_extra="", noindex=False):
   </div>
 </header>
 <main id="main">
-<div class="ad-slot leader-slot" data-slot="page-top"></div>
 """
 
 
@@ -278,17 +277,16 @@ def directory():
 
 
 def foot():
-    return f"""<div class="ad-slot" data-slot="page-bottom"></div>
-</main>
+    return f"""</main>
 {sisters()}
 <footer class="site-foot">
   <div class="foot-in">
   <p><strong>Result Hub</strong> — every board, every notice, from the official source. Notices verified {CHECKED}; official links re-checked 11 December 2026.</p>
   <p class="small">{DISCLAIMER}</p>
-  <p class="small"><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/#all-our-websites">All our websites</a> · <a href="https://araplhn.org/4/0ea3f7f35358126b13ede44aab41ec8c" target="_blank" rel="sponsored noopener">Sponsored</a></p>
+  <p class="small"><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/#all-our-websites">All our websites</a></p>
   </div>
 </footer>
-<script src="/assets/js/ads.js" defer></script>
+<script src="/assets/js/ads.js?v=2-20dec" defer></script>
 <script src="/assets/js/myhub.js" defer></script>
 </body>
 </html>
@@ -332,7 +330,7 @@ def notif_card(n):
             f'<span><span class="tag">{n["type"]}</span><span class="tag plain">{n["level"]}</span></span>'
             f'<span class="card-title">{b["name"]}: {n["title"]}</span>'
             f'<span class="card-ex">{n["summary"][:150]}…</span>'
-            f'<span class="card-go">Announced: {date} · Official source linked →</span></a>')
+            f'<span class="card-go">Announced: {date} · Verified on official site: {n["checked"]} · Official source linked →</span></a>')
 
 
 def board_card(b):
@@ -586,20 +584,21 @@ PAGES["index.html"] = page(
   <span class="eyebrow">Instant finder</span>
   <h2 style="margin-top:0">Find your board — <span class="hl">in under 30 seconds</span></h2>
   <p class="small">Pick your board and what you need: your route appears instantly, with no sign-up and no form to submit. If you are looking for a result, the finder takes you to the board's official website — the only place a result is checked.</p>
-  <label>Your board
-    <select data-finder-board>
+  <label for="rh-finder-board">Your board
+    <select id="rh-finder-board" data-finder-board aria-label="Your board">
       <option value="">Choose a board…</option>
       {''.join(f'<option value="{b["slug"]}">{b["name"]}</option>' for b in BOARDS)}
     </select></label>
-  <label>What do you need?
-    <select data-finder-need>
+  <label for="rh-finder-need">What do you need?
+    <select id="rh-finder-need" data-finder-need aria-label="What do you need?">
       <option value="">Latest notifications (any type)</option>
       {''.join(f'<option value="{t}">{t}</option>' for t in FINDER_TYPES)}
       <option value="papers">Past papers</option>
       <option value="official">Official website — check a result</option>
     </select></label>
-  <div id="rh-finder-result" aria-live="polite"></div>
+  <div id="rh-finder-result" role="status" aria-live="polite" aria-label="Finder result"></div>
 </section>
+<div class="ad-slot" data-slot="native"></div>
 <script id="rh-data" type="application/json">{json.dumps(FINDER_DATA).replace('</', '<' + chr(92) + '/')}</script>
 {WATCH_HTML}
 <section class="band band-tint">
@@ -615,7 +614,6 @@ PAGES["index.html"] = page(
   <span class="eyebrow">{len(BOARDS)} boards</span>
   <h2>Boards directory</h2>
   <p>Every board below has a verified official link. A board enters this directory only after its official website has been checked — the directory grows board by board.</p>
-  <div class="ad-slot" data-slot="in-content"></div>
   <div class="cards">
     {''.join(board_card(b) for b in BOARDS)}
   </div>
@@ -680,6 +678,7 @@ PAGES["notifications/index.html"] = page(
       </select></label>
   </div>
   <p class="small" data-filter-count aria-live="polite">Showing all {len(NOTIFS)} notifications.</p>
+  <div class="ad-slot" data-slot="native"></div>
   <div class="cards" data-filter-list>
     {''.join(notif_card(n) for n in NOTIFS)}
   </div>
@@ -736,6 +735,7 @@ for n in NOTIFS:
     <p><a class="btn" href="{urlq(n['source'])}" target="_blank" rel="noopener">Open the official source →</a></p>
     <p class="small">Official source: {urlq(n['source'])}</p>
   </div>
+  <div class="ad-slot" data-slot="native"></div>
   <p><a href="/boards/{b['slug']}/">More from {b['name']} →</a> · <a href="/notifications/">All notifications →</a></p>
   <h2>More notifications</h2>
   <div class="cards">{''.join(notif_card(m) for m in others)}</div>
@@ -768,6 +768,7 @@ PAGES["boards/index.html"] = page(
   <h1>Boards <span class="hl">directory</span></h1>
   <p class="lede">Every board below links to its real official website — the only place a result, date sheet or schedule is final. A board is listed only after its official site has been verified. All {len(BOARDS)} boards are listed: every BISE board, FBISE, and the three technical boards.</p>
 </section>
+<div class="ad-slot" data-slot="native"></div>
 <section>
 {boards_sections}
 </section>
@@ -830,9 +831,9 @@ for b in BOARDS:
     <p><a class="btn" href="{urlq(b['official'])}" target="_blank" rel="noopener">{b['official'].replace('https://', '').replace('http://', '').rstrip('/')} →</a></p>
     <p class="small">First time? <a href="/guides/how-to-check-board-result-by-roll-number/">How to check your result by roll number</a> · <a href="/guides/how-to-find-board-date-sheet/">How to find the date sheet</a> · <a href="/guides/roll-number-slip-guide/">Roll number slip guide</a></p>
   </div>
+  <div class="ad-slot" data-slot="native"></div>
   <h2>Verified notifications</h2>
   {notif_html}
-  <div class="ad-slot" data-slot="in-content"></div>
   {papers_html}
   {_board_faq_html}
 </section>
@@ -877,12 +878,12 @@ PAGES["past-papers/index.html"] = page(
     <label>Search by board, class or subject
       <input type="search" data-filter-q placeholder="e.g. FBISE class 10 maths, Gujranwala physics" autocomplete="off"></label>
   </div>
+  <div class="ad-slot" data-slot="native"></div>
   <p class="small" data-filter-count aria-live="polite">Showing all {len(PAPERS)} papers. Not sure what to solve first? Read <a href="/guides/past-papers-vs-model-papers/">past papers vs model papers</a>.</p>
   <div data-filter-list>
 {paper_sections}
   </div>
   <p data-filter-empty hidden>No official paper matches that search yet — the open slots below show honestly which boards have not published papers we could source.</p>
-<div class="ad-slot" data-slot="in-content"></div>
 {CHECKLIST_PANEL}
 <h2>Open slots — not yet sourced from an official site</h2>
 <div class="table-wrap"><table class="data"><tr><th scope="col">Board</th><th scope="col">Level</th><th scope="col">Classes</th><th scope="col">Subjects</th><th scope="col">Status</th></tr>{unsourced_rows}</table></div>
@@ -914,6 +915,7 @@ PAGES["study-material/index.html"] = page(
   <h1>Study <span class="hl">material</span></h1>
   <p class="lede">Solved notes written by Result Hub — not copied from any textbook or notes site. Every PDF works its examples step by step and ends with practice questions and answers.</p>
 </section>
+<div class="ad-slot" data-slot="native"></div>
 <section>
   <div class="cards">{study_cards}</div>
 </section>
@@ -950,6 +952,7 @@ for s in STUDY:
     <p><a class="btn" href="/assets/study/{s['file']}">Download PDF →</a></p>
     <p>{add_btn("study-" + s["slug"], s["title"], "/assets/study/" + s["file"], "Download PDF")}</p>
   </div>
+  <div class="ad-slot" data-slot="native"></div>
   <h2>More study material</h2>
   <div class="cards">{other_cards}</div>
   <p><a href="/past-papers/">Past papers library →</a> · <a href="/notifications/">Latest board notifications →</a></p>
@@ -1214,6 +1217,7 @@ PAGES["guides/index.html"] = page(
   <h1>Student <span class="hl">guides</span></h1>
   <p class="lede">The jobs every board student has to do, explained without rumours: checking a result, finding a date sheet, handling a roll number slip, and preparing with official papers. Every guide routes you to your board's official website — where results and schedules are final.</p>
 </section>
+<div class="ad-slot" data-slot="native"></div>
 <section>
   <div class="cards">{GUIDE_CARDS}</div>
   <p>Looking for your board first? Open the <a href="/boards/">boards directory</a> or the <a href="/notifications/">latest verified notifications</a>.</p>
@@ -1234,6 +1238,7 @@ for _slug, _title, _desc in GUIDES:
 </section>
 <section>
 {_body}
+<div class="ad-slot" data-slot="native"></div>
 {_guide_faq_html(_faqs)}
 <h2>More student guides</h2>
 <div class="cards">{_others}</div>
@@ -1262,6 +1267,7 @@ PAGES["about/index.html"] = page(
 </ul>
 <p>{DISCLAIMER}</p>
 <p class="small">Part of the WebMint fleet of free tools and guides. Notifications checked {CHECKED}.</p>
+<div class="ad-slot" data-slot="native"></div>
 </section>""")
 
 PAGES["privacy/index.html"] = page(
@@ -1272,12 +1278,14 @@ PAGES["privacy/index.html"] = page(
 <section>
 <p>Result Hub has no accounts and no forms that collect personal information. <strong>We never ask for your roll number, CNIC or any personal detail</strong> — results are checked on the board's official website, not here. This site shows ads served by Adsterra; ad partners may use cookies to show and measure ads.</p>
 <p>The “My Boards” saves, the download checklist and the record of which notification pages you have opened are stored <strong>only in your own browser</strong> (localStorage on your device). They are never sent to us or to anyone else, and you can erase them any time by clearing your browser's site data.</p>
+<div class="ad-slot" data-slot="native"></div>
 </section>""")
 
 PAGES["404.html"] = head("Page not found — Result Hub", "That page is not here.", "/404.html", noindex=True) + """
 <section class="hero"><h1>404 — <span class="hl">not on the notice board</span></h1>
 <p class="lede">That page does not exist. The notice board does:</p>
-<p><a class="btn" href="/notifications/">Latest notifications</a></p></section>""" + foot()
+<p><a class="btn" href="/notifications/">Latest notifications</a></p></section>
+<div class="ad-slot" data-slot="native"></div>""" + foot()
 
 
 def build():
@@ -1300,8 +1308,7 @@ def build():
                 f'<li><a href="/{_pp.replace("index.html", "")}">{_titles[_pp].split(" — ")[0].split(" | ")[0]}</a></li>'
                 for _pp in _picks)
             _block = f'<section><h2>Related pages</h2><ul class="notes">{_links}</ul></section>\n'
-            html = html.replace('<div class="ad-slot" data-slot="page-bottom"></div>',
-                                _block + '<div class="ad-slot" data-slot="page-bottom"></div>', 1)
+            html = html.replace('</main>', _block + '</main>', 1)
         path = os.path.join(ROOT, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:

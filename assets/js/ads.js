@@ -1,73 +1,69 @@
-/* Result Hub — ad loader (fleet pattern).
-   Adsterra website 6270532 (registered 11 Dec 2026, Approved) — the site's
-   own invoke keys are pasted into ADS_CONFIG below exactly like sibling sites.
-   page-top = 728x90 banner · in-content = 300x250 banner ·
-   page-bottom = 300x250 banner + Native banner.
-   Slots are labelled "Advertisement" when filled and are never styled to
-   look like official board content. No popunder, no social bar — ever.
-   Empty slots remove themselves. */
+/* Result Hub — ad loader.
+   Adsterra website 6270532 (registered 11 Dec 2026, Approved).
+   Exactly ONE ad per page (20 Dec 2026): the Native unit after the
+   first useful block / finder. The former 728x90 + 300x250 banners
+   and the Smartlink (footer "Sponsored" + study-PDF download hook)
+   were removed. No popunder, no social bar — ever. Ads are never
+   styled to look like official board content, and never sit between
+   a student and the official board link they came for. */
 window.ADS_CONFIG = {
   slots: {
-    "page-top": "<script>atOptions={'key':'67589172cd0b1491b60bd8261dde6449','format':'iframe','height':90,'width':728,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bauval.org/22/67589172cd0b1491b60bd8261dde6449/invoke.js\"></script>",
-    "in-content": "<script>atOptions={'key':'71c67b49196b68b46a117c24154d7d8c','format':'iframe','height':250,'width':300,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bauval.org/22/71c67b49196b68b46a117c24154d7d8c/invoke.js\"></script>",
-    "page-bottom": "<script>atOptions={'key':'71c67b49196b68b46a117c24154d7d8c','format':'iframe','height':250,'width':300,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bauval.org/22/71c67b49196b68b46a117c24154d7d8c/invoke.js\"></script><script async fetchpriority=\"high\" data-cfasync=\"false\" src=\"https://bauval.org/21/1843ea7a399d05a4fb869493f64a9734/invoke.js\"></script><div id=\"container-1843ea7a399d05a4fb869493f64a9734\"></div>"
-  },
-  /* Smartlink (placement 32792884) — genuine-download hook only: the site's
-     own study PDFs under /assets/study/. Once per session, new tab, and the
-     download itself is never blocked or delayed. External official-board
-     links are NOT hooked. */
-  smartlink: "https://araplhn.org/4/0ea3f7f35358126b13ede44aab41ec8c"
+    "native": "<script async fetchpriority=\"high\" data-cfasync=\"false\" src=\"https://bauval.org/21/1843ea7a399d05a4fb869493f64a9734/invoke.js\"></script><div id=\"container-1843ea7a399d05a4fb869493f64a9734\"></div>"
+  }
 };
 (function () {
   var cfg = window.ADS_CONFIG || { slots: {} };
-  function fill(slot) {
-    var code = cfg.slots[slot.getAttribute("data-slot")];
-    if (!code) return false;
-    var label = document.createElement("div");
-    label.className = "ad-label";
-    label.textContent = "Advertisement";
-    slot.appendChild(label);
-    var box = document.createElement("div");
-    box.innerHTML = code;
-    slot.appendChild(box);
-    box.querySelectorAll("script").forEach(function (old) {
-      var s = document.createElement("script");
-      for (var i = 0; i < old.attributes.length; i++) {
-        s.setAttribute(old.attributes[i].name, old.attributes[i].value);
-      }
-      s.textContent = old.textContent;
-      old.replaceWith(s);
+  function filled(el) {
+    var ok = false;
+    el.querySelectorAll("iframe").forEach(function (f) {
+      if (f.offsetHeight > 0) ok = true;
     });
-    slot.classList.add("filled");
-    return true;
+    if (!ok) {
+      el.querySelectorAll("[id^='container-']").forEach(function (c) {
+        if (c.childElementCount > 0 && c.offsetHeight > 0) ok = true;
+      });
+    }
+    return ok;
+  }
+  function watch(slot) {
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      if (filled(slot)) {
+        /* Label only on confirmed fill — never an empty labelled box. */
+        if (!slot.querySelector(".ad-label")) {
+          var label = document.createElement("div");
+          label.className = "ad-label";
+          label.textContent = "Advertisement";
+          slot.insertBefore(label, slot.firstChild);
+        }
+        slot.classList.add("filled");
+        clearInterval(t);
+      } else if (tries >= 40) { /* 20s: unfilled slot collapses away */
+        clearInterval(t);
+        slot.remove();
+      }
+    }, 500);
   }
   function run() {
     document.querySelectorAll(".ad-slot[data-slot]").forEach(function (slot) {
-      if (!fill(slot)) {
-        setTimeout(function () { slot.remove(); }, 4500);
-      }
+      var code = cfg.slots[slot.getAttribute("data-slot")];
+      if (!code) { slot.remove(); return; }
+      var box = document.createElement("div");
+      box.innerHTML = code;
+      slot.appendChild(box);
+      box.querySelectorAll("script").forEach(function (old) {
+        var s = document.createElement("script");
+        for (var i = 0; i < old.attributes.length; i++) {
+          s.setAttribute(old.attributes[i].name, old.attributes[i].value);
+        }
+        s.textContent = old.textContent;
+        old.replaceWith(s);
+      });
+      watch(slot);
     });
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", run);
   } else { run(); }
-
-  /* Smartlink on genuine own-downloads only (study PDFs this site serves).
-     Delegated so checklist-rendered PDF links are covered too. The click is
-     never prevented — the PDF opens/downloads exactly as before. */
-  if (cfg.smartlink) {
-    document.addEventListener("click", function (e) {
-      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
-      if (!a) return;
-      var path;
-      try { path = new URL(a.href, window.location.href).pathname; }
-      catch (err) { return; }
-      if (path.indexOf("/assets/study/") !== 0 || !/\.pdf$/i.test(path)) return;
-      try {
-        if (window.sessionStorage.getItem("rh-smartlink")) return;
-        window.sessionStorage.setItem("rh-smartlink", "1");
-      } catch (err) { /* storage unavailable: still open once per click */ }
-      window.open(cfg.smartlink, "_blank", "noopener");
-    });
-  }
 })();
